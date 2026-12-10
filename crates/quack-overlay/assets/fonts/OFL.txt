@@ -1,0 +1,9 @@
+Fonts bundled in this directory:
+
+- Fredoka (fredoka-500.ttf, fredoka-600.ttf)
+- Nunito Sans (nunito-sans-400.ttf, nunito-sans-700.ttf, nunito-sans-800.ttf)
+
+Both families are licensed under the SIL Open Font License, Version 1.1
+(https://openfontlicense.org). Copyright remains with their respective
+authors (the Fredoka Project Authors; the Nunito Sans Project Authors).
+The fonts are redistributed unmodified.

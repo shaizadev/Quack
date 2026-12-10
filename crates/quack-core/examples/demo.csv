@@ -1,0 +1,9 @@
+ID,Scenario,Expected,Browser [enum: Chrome|Firefox|Safari],Result [enum: Pass|Fail|Blocked|Skip],Checks [checklist: Totals|Tax line|Promo code|Receipt email],Notes
+TC-101,Guest checkout with one item,Order confirmation page shows,Chrome,Pass,Totals; Tax line; Receipt email,Worked first time
+TC-102,Apply valid promo code SAVE10,Total reduced by 10 percent,Firefox,Fail,Totals; Promo code,Tax not recalculated after discount
+TC-103,Apply expired promo code,Error banner and total unchanged,,,,
+TC-104,Change quantity in cart then checkout,Totals reflect new quantity,,,,
+TC-105,Checkout with out-of-stock item,Blocking message on the item,,,,
+TC-106,Pay with saved card,Payment succeeds and receipt sent,,,,
+TC-107,Pay with declined card,Decline message and cart preserved,,,,
+TC-108,Shipping address with unicode characters,Address saved and shown on receipt,,,,

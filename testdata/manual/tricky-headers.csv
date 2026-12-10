@@ -1,0 +1,4 @@
+ID,Steps,Expected Result,Actual Result,Result,Checks
+LOGIN-1,Open the login page and sign in,Dashboard opens,,Fail,login; logout
+LOGIN-2,Sign in with a wrong password,Error message shows,,Pass,login
+LOGIN-3,Sign out from the menu,Back on the login page,,,

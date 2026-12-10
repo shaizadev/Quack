@@ -1,0 +1,23 @@
+<!-- @dsCard height=300 -->
+<!doctype html><html><head><style>
+body{margin:0;background:var(--paper,#FFFDF7);width:960px;height:300px;position:relative;overflow:hidden;font-family:var(--font-text,"Nunito Sans",sans-serif)}
+.duck{fill:var(--duck,#FFD43B)}.bill{fill:var(--bill,#FF8A1F)}.sky{fill:var(--sky,#CDEAFD)}.water{fill:var(--water,#A3D4F3)}.ink{fill:var(--outline,#3A2622)}.blush{fill:var(--blush,#FF8FA0)}
+.ol{stroke:var(--outline,#3A2622);stroke-width:var(--stroke-panel,3px)}
+.name{position:absolute;left:40px;bottom:58px;margin:0;font:700 120px/.92 var(--font-display,"Fredoka",sans-serif);letter-spacing:-.02em;color:var(--ink,#2E211D)}
+.tag{position:absolute;left:44px;bottom:30px;margin:0;font-size:14px;color:var(--ink-muted,#6A5A52)}
+</style></head><body>
+<svg width="960" height="300" viewBox="0 0 960 300" style="position:absolute;inset:0" aria-hidden="true">
+<!-- blocks: duck 236x236 disc, sky slab 220x300, water band 480x64, bill pill 120x56, ink pill 72x36
+     arrangement: one tall sky slab bleeding off the top right with a big duck disc and satellite pills, water band along the bottom
+     pattern: discs and pills from radius-round, because the brand is soft and bubbly (a pond with ripples)
+     steps: space-5 24 and space-6 40 gaps; radius-panel 22 on the slab, radius-round on pills -->
+<rect class="sky ol" x="700" y="-10" width="270" height="250" rx="22"/>
+<rect class="water ol" x="500" y="236" width="480" height="80" rx="22"/>
+<circle class="duck ol" cx="640" cy="138" r="110"/>
+<rect class="bill ol" x="760" y="186" width="124" height="56" rx="28"/>
+<rect class="ink" x="520" y="40" width="72" height="36" rx="18"/>
+<circle class="blush ol" cx="890" cy="72" r="26"/>
+<g class="water ol"><circle cx="540" cy="200" r="12"/><circle cx="570" cy="226" r="7"/><circle cx="832" cy="128" r="9"/></g>
+</svg>
+<h1 class="name">Quack</h1><p class="tag">Test cases that float right where you test.</p>
+</body></html>

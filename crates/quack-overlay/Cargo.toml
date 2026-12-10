@@ -1,0 +1,10 @@
+[package]
+name = "quack-overlay"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+eframe = { version = "0.38.0", features = ["persistence"] }
+quack-core = { version = "0.1.0", path = "../quack-core" }
+resvg = { version = "0.45", default-features = false, features = ["text"] }
+rfd = "0.18.0"

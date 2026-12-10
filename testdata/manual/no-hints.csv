@@ -1,0 +1,6 @@
+Test ID,Scenario,Browser,Status,Notes
+TC-1,Search returns results,Chrome,Pass,
+TC-2,Search with no results,Firefox,Fail,Empty state missing
+TC-3,Filter by price,Chrome,,
+TC-4,Sort by rating,Safari,,
+TC-5,Pagination,Chrome,Blocked,Staging down

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quack QA overlay</title>
+<meta name="claude:search" content="Landing page for Quack, a QA overlay that floats a CSV or XLSX test-case sheet over the app under test as a small form and runs Playwright tests per row. A layered parallax pond scene with a chibi duck mascot in glasses, a live demo where scripted tests run against a working mini shop and catch bugs you switch on, plus features, Playwright setup, platforms and FAQ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion: a friendly product launch, soft and playful, precise where it counts
+   IDEA   a storybook pond where a duck in glasses checks your test sheet
+   PICTURE layered parallax pond (clouds, hills, reeds, water, lily pads) with the duck holding its clipboard; a live demo shop below
+   COLOUR pastel sky and pond blue, duck cream, brown outline ink, yellow and pink accents; night pond in dark theme
+   TYPE   Fredoka display, Nunito Sans text, JetBrains Mono code
+   LAYOUT copy in the quiet sky top-left, duck centre-right on the water; phone stacks copy over a shorter scene */
+:root{color-scheme:light dark;--bg:light-dark(#fffdf7,#0f1629);--ink:light-dark(#2e211d,#f3ecdf);--mut:light-dark(#6a5a52,#b8b0a4);--line:light-dark(#eadfd3,#2b3655);--panel:light-dark(#fff6df,#18223c);--card:light-dark(#ffffff,#151e36);--sky:light-dark(#cdeafd,#0f1a31);--sky2:light-dark(#f1f9ff,#1d2b4d);--hill:light-dark(#c6e7c9,#1b3442);--hill2:light-dark(#acd9b2,#16303b);--reed:light-dark(#86c590,#2b5a58);--water:light-dark(#a3d4f3,#1c4c76);--water2:light-dark(#86c2ea,#173f64);--sun:light-dark(#ffe27a,#f4efd8);--o:#3a2622;--cream:#fff4d2;--yel:#ffd23f;--pink:#ff9fa8;--blue:#7d93d6;--pass:#247a4b;--fail:#c8412f;--blk:#6e56c2;--skip:#7a6f67;--sh:light-dark(#3a2622,#05070f)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",sans-serif;letter-spacing:-.02em;line-height:1.05;text-wrap:balance;margin:0}
+h2{font-size:clamp(32px,4.4vw,50px);font-weight:600}
+h3{font-size:22px;font-weight:600}
+p{margin:0}
+a{color:inherit}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(48px,7vw,104px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.lead{font-size:18px;color:var(--mut);max-width:60ch;margin-top:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 20px;border-radius:14px;border:3px solid var(--o);background:var(--card);color:var(--ink);font:600 17px Fredoka,sans-serif;text-decoration:none;cursor:pointer;box-shadow:3px 3px 0 var(--sh);transition:transform .12s,box-shadow .12s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--sh)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--sh)}
+.btn.y{background:var(--yel);color:#2e211d}
+.btn.sm{min-height:38px;padding:0 12px;font-size:15px;border-width:2px;border-radius:11px;box-shadow:2px 2px 0 var(--sh)}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.seg button:focus-visible,.strip button:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+/* nav */
+nav{position:sticky;top:0;z-index:50;background:color-mix(in srgb,var(--sky2) 88%,transparent);backdrop-filter:blur(10px);border-bottom:2px solid color-mix(in srgb,var(--o) 18%,transparent)}
+nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:8px;font:700 24px Fredoka,sans-serif;text-decoration:none;flex:none}
+.links{display:flex;gap:2px;white-space:nowrap;scrollbar-width:none;flex:1}
+.links a{flex:none;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px}
+.links a:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+nav .btn{flex:none}
+/* hero */
+.hero{position:relative;background:linear-gradient(var(--sky),var(--sky2) 70%);overflow:hidden;height:min(860px,max(620px,92svh))}
+.scene{position:absolute;inset:0;width:100%;height:100%}
+.copy{position:absolute;z-index:2;left:max(5vw,16px);top:clamp(40px,8vh,96px);max-width:min(560px,44vw)}
+.copy h1{font-size:clamp(46px,5.6vw,78px);font-weight:700}
+.copy .lead{color:var(--ink);opacity:.82}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.badge{display:inline-flex;gap:8px;align-items:center;font-weight:800;font-size:14px;background:var(--card);border:2px solid var(--o);border-radius:99px;padding:4px 12px;margin-bottom:18px}
+.badge i{width:9px;height:9px;border-radius:50%;background:var(--pass)}
+.bubble{position:absolute;z-index:3;opacity:0;transform:scale(.6);transition:.22s;background:#fffdf6;color:#3a2622;border:3px solid #3a2622;font:600 17px Fredoka,sans-serif;padding:8px 14px;border-radius:16px;pointer-events:none;white-space:nowrap}
+.bubble.on{opacity:1;transform:scale(1)}
+#duckhit{cursor:pointer}
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:40px;position:relative}
+.step{display:grid;gap:10px;align-content:start;position:relative;z-index:1}
+.step svg{width:100%;height:auto;background:var(--panel);border:3px solid var(--o);border-radius:24px;box-shadow:4px 4px 0 var(--sh)}
+.step p{color:var(--mut)}
+.trail{position:absolute;left:0;right:0;top:-34px;width:100%;height:60px;z-index:0}
+/* demo */
+.demo{background:var(--panel);border-block:3px solid var(--o)}
+.dbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:26px}
+.bugs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bugs label{display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:2px solid var(--o);border-radius:11px;background:var(--card);font-weight:700;font-size:14.5px;cursor:pointer}
+.bugs label:has(input:checked){background:#ffe1dc;color:#2e211d}
+.bugs input{width:18px;height:18px;accent-color:var(--fail)}
+.lbl{font-weight:800;font-size:14px;color:var(--mut)}
+.stage{position:relative;margin-top:18px;min-height:640px}
+.app{position:relative;background:var(--card);border:3px solid var(--o);border-radius:20px;box-shadow:5px 5px 0 var(--sh);max-width:700px;overflow:hidden}
+.abar{display:flex;align-items:center;gap:7px;padding:10px 14px;border-bottom:2px solid var(--line);font-size:13px;color:var(--mut)}
+.abar i{width:11px;height:11px;border-radius:50%;border:2px solid var(--o)}
+.abar i:nth-child(1){background:#ff9fa8}.abar i:nth-child(2){background:var(--yel)}.abar i:nth-child(3){background:#9be3b7}
+.abar span{margin-left:8px}
+.shop{padding:20px 22px 24px;display:grid;gap:14px}
+.shop h3{font-size:24px}
+.items{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px 0;border-bottom:2px dashed var(--line)}
+.item b{font-weight:800}
+.item small{display:block;color:var(--mut);font-size:13px}
+.pic{width:44px;height:44px;border-radius:12px;border:2px solid var(--o);display:grid;place-items:center}
+.qty{display:flex;align-items:center;gap:6px}
+.qty button{width:34px;height:34px;border-radius:10px;border:2px solid var(--o);background:var(--card);color:var(--ink);font:700 18px Fredoka,sans-serif;cursor:pointer}
+.qty output{min-width:20px;text-align:center;font-weight:800}
+.price{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:700;min-width:64px;text-align:right}
+.empty{display:none;padding:14px;border-radius:12px;background:var(--panel);font-weight:700;text-align:center}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.f{display:grid;gap:4px}
+.f label{font-size:13px;font-weight:800;color:var(--mut)}
+.inl{display:flex;gap:8px}
+input[type=text],input[type=email],select,textarea{font:16px "Nunito Sans",sans-serif;border:2px solid var(--o);border-radius:11px;padding:8px 10px;background:var(--bg);color:var(--ink);width:100%;min-height:42px}
+.msg{font-size:14px;font-weight:700;min-height:20px}
+.msg.ok{color:var(--pass)}.msg.bad{color:var(--fail)}
+.totals{display:grid;gap:4px;padding:12px 14px;border-radius:14px;background:var(--panel)}
+.totals div{display:flex;justify-content:space-between;gap:10px}
+.totals span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
+.totals .t{font:600 20px Fredoka,sans-serif}
+.confirm{display:none;padding:14px;border-radius:14px;background:#dff5e7;color:#1c4a30;border:2px solid var(--pass);font-weight:700}
+.ghost{position:absolute;left:0;top:0;z-index:5;width:30px;height:30px;pointer-events:none;opacity:0;transition:transform .32s cubic-bezier(.3,.7,.3,1),opacity .2s}
+.hit{outline:3px solid var(--yel)!important;outline-offset:2px}
+/* overlay */
+.ov{position:absolute;top:26px;right:0;width:min(420px,46%);z-index:6;background:color-mix(in srgb,var(--cream) 93%,transparent);color:#2e211d;backdrop-filter:blur(8px);border:3px solid var(--o);border-radius:22px;box-shadow:5px 5px 0 var(--sh);padding:14px;display:grid;gap:11px}
+.ovh{display:flex;align-items:center;gap:8px;cursor:grab;user-select:none;touch-action:none}
+.ovh b{font:600 16px Fredoka,sans-serif;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ovh small{font-size:13px;font-weight:800;white-space:nowrap}
+.strip{display:flex;flex-wrap:wrap;gap:4px}
+.strip button{width:30px;height:26px;border-radius:7px;border:2px solid var(--o);background:#fff;font:700 12px "Nunito Sans",sans-serif;cursor:pointer;color:#2e211d;padding:0}
+.strip button.cur{box-shadow:0 0 0 2px var(--yel),0 0 0 4px var(--o)}
+.s-Pass{background:var(--pass)!important;color:#fff!important}.s-Fail{background:var(--fail)!important;color:#fff!important}.s-Blocked{background:var(--blk)!important;color:#fff!important}.s-Skip{background:var(--skip)!important;color:#fff!important}
+.rid{font:600 19px Fredoka,sans-serif}
+.info{font-size:14.5px;display:grid;gap:2px}
+.info b{font-weight:800}
+.fl{display:grid;gap:5px}
+.fl>span{font-size:13px;font-weight:800}
+.fl small{font-weight:600;opacity:.7}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button{min-height:36px;padding:0 11px;border-radius:10px;border:2px solid var(--o);background:#fff;color:#2e211d;font:700 14px "Nunito Sans",sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:#2e211d;color:#fff}
+.cks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+.cks label{display:flex;gap:8px;align-items:center;min-height:30px;font-size:14.5px;cursor:pointer}
+.cks input{width:18px;height:18px;accent-color:var(--pass)}
+.ov textarea{min-height:40px;resize:vertical;background:#fff;color:#2e211d}
+.acts{display:flex;flex-wrap:wrap;gap:6px}
+.ov .btn{background:#fff;color:#2e211d}
+.ov .btn.y{background:var(--yel)}
+.log{margin:0;background:#1d1714;color:#f3e7d8;border-radius:12px;padding:10px 12px;font-size:12.5px;line-height:1.5;height:132px;overflow:auto;white-space:pre-wrap}
+.log .g{color:#7ee2a5}.log .r{color:#ff9d8f}.log .y{color:#ffd86b}.log .d{color:#a99a8c}
+.sheet{margin-top:22px}
+.sheet table{border-collapse:collapse;width:100%;font-size:14px;background:var(--card);border:2px solid var(--o);border-radius:14px;overflow:hidden}
+.sheet th,.sheet td{border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+.sheet th{background:var(--yel);color:#2e211d;font-weight:800;white-space:nowrap}
+.sheet tr.cur td{background:color-mix(in srgb,var(--yel) 22%,transparent)}
+.flash{animation:fl .9s}
+@keyframes fl{from{background:var(--yel)}}
+.note{font-size:14px;color:var(--mut);margin-top:10px}
+/* features */
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:36px}
+.fc{background:var(--card);border:3px solid var(--o);border-radius:22px;padding:20px;display:grid;gap:8px;align-content:start;box-shadow:4px 4px 0 var(--sh)}
+.fc svg{width:56px;height:56px}
+.fc p{color:var(--mut);font-size:16px}
+/* code */
+.pw{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:36px;align-items:start}
+.code{background:#1d1714;color:#f3e7d8;border:3px solid var(--o);border-radius:18px;overflow:hidden;box-shadow:5px 5px 0 var(--sh)}
+.code+.code{margin-top:16px}
+.ch{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#2c231f;font-size:13px;color:#cdbfb0}
+.ch button{font:700 13px "Nunito Sans",sans-serif;border:1.5px solid #6d5a4f;background:transparent;color:#f3e7d8;border-radius:8px;padding:5px 10px;cursor:pointer;min-height:32px}
+.code pre{margin:0;padding:14px 16px;font-size:13.5px;line-height:1.6}
+.k{color:#ff9fa8}.s{color:#9be3b7}.c{color:#a99a8c}.fn{color:#ffd86b}
+.pts{margin:22px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+.pts li{padding-left:34px;position:relative}
+.pts li::before{content:"";position:absolute;left:0;top:3px;width:22px;height:22px;border-radius:50%;background:var(--yel);border:2px solid var(--o)}
+/* platforms */
+.plats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-top:36px}
+.pc{border:3px solid var(--o);border-radius:22px;padding:22px;display:grid;gap:8px;background:var(--card)}
+.pc .st{justify-self:start;font-size:13px;font-weight:800;background:var(--panel);border:2px solid var(--o);border-radius:99px;padding:2px 10px}
+.pc ul{margin:0;padding-left:18px;color:var(--mut);font-size:15.5px}
+.ai{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:20px}
+/* faq */
+details{border-bottom:2px solid var(--line);padding:14px 0}
+summary{font:600 20px Fredoka,sans-serif;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:32px;align-items:center}
+summary::after{content:"+";font-size:26px;line-height:1}
+details[open] summary::after{content:"−"}
+details p{color:var(--mut);margin-top:8px;max-width:70ch}
+footer{background:linear-gradient(var(--sky2),var(--sky));position:relative;overflow:hidden}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+footer p{color:var(--mut);font-size:15px}
+@media(max-width:980px){.feat,.plats{grid-template-columns:repeat(2,minmax(0,1fr))}.pw{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:860px){.ov{position:static;width:auto;margin-top:16px}.stage{min-height:0}.app{max-width:none}.links{display:none}}
+@media(max-width:760px){.hero{height:auto}.copy{position:relative;left:auto;top:auto;max-width:none;padding:36px max(5vw,16px) 0}.scene{position:relative;height:340px;display:block}.steps,.ai{grid-template-columns:minmax(0,1fr)}.trail{display:none}}
+@media(max-width:600px){.feat,.plats{grid-template-columns:minmax(0,1fr)}.row2{grid-template-columns:minmax(0,1fr)}.item{grid-template-columns:40px minmax(0,1fr) auto}.item .price{grid-column:2/4;text-align:left}footer .wrap{grid-template-columns:minmax(0,1fr)}.sheet table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#top"><svg width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="13" fill="#FFD43B" stroke="#3a2622" stroke-width="2.4"/><circle cx="11" cy="16" r="4.5" fill="none" stroke="#3a2622" stroke-width="2"/><circle cx="21" cy="16" r="4.5" fill="none" stroke="#3a2622" stroke-width="2"/><ellipse cx="16" cy="22.5" rx="4" ry="2.4" fill="#FF8A1F" stroke="#3a2622" stroke-width="1.6"/></svg>Quack</a>
+  <div class="links"><a href="#how">How it works</a><a href="#demo">Live demo</a><a href="#features">Features</a><a href="#playwright">Playwright</a><a href="#platforms">Platforms</a><a href="#faq">FAQ</a></div>
+  <a class="btn y sm" href="#demo">Try it live</a>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="copy">
+    <span class="badge"><i></i>In development for Windows, Linux and macOS</span>
+    <h1>Your test sheet, floating right where you test.</h1>
+    <p class="lead">Quack turns a CSV or XLSX of test cases into a small form that sits on top of the app you are testing. Fill rows by hand, or let Playwright fill the ones it can run.</p>
+    <div class="cta"><a class="btn y" href="#demo">Run the live demo</a><a class="btn" href="#how">See how it works</a></div>
+  </div>
+  <svg class="scene" id="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-label="A duck in round glasses floats on a pond holding a test checklist, with test-result cards drifting in the sky">
+    <defs>
+      <clipPath id="cHead"><circle cx="400" cy="172" r="108"/></clipPath>
+      <clipPath id="cBody"><path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z"/></clipPath>
+      <g id="cloud"><path d="M40 90C10 90 4 50 34 44C34 14 80 4 96 30C110 4 160 10 160 44C190 44 194 90 160 90Z" fill="var(--bg)" stroke="#3a2622" stroke-width="5" stroke-linejoin="round"/></g>
+      <g id="tcard"><rect width="170" height="94" rx="22" fill="#fffdf6" stroke="#3a2622" stroke-width="5"/><rect x="20" y="60" width="104" height="10" rx="5" fill="#eadfd6"/><rect x="20" y="76" width="70" height="8" rx="4" fill="#f2ebe4"/></g>
+      <g id="reed"><path d="M0 0C4 -90 10 -170 6 -250" fill="none" stroke="#3a2622" stroke-width="5"/><rect x="-6" y="-300" width="22" height="62" rx="11" fill="#b77a4e" stroke="#3a2622" stroke-width="5"/><path d="M4 -40C-40 -90 -60 -150 -50 -200C-20 -150 0 -110 4 -60Z" fill="var(--reed)" stroke="#3a2622" stroke-width="5" stroke-linejoin="round"/></g>
+      <g id="pad"><path d="M0 0A70 26 0 1 0 6 -25L0 0Z" fill="#9fd8a6" stroke="#3a2622" stroke-width="5" stroke-linejoin="round"/></g>
+    </defs>
+    <g data-depth=".05"><circle id="sun" cx="1260" cy="150" r="70" fill="var(--sun)" stroke="#3a2622" stroke-width="5"/><g id="stars" fill="var(--sun)" opacity="var(--starop,0)"></g></g>
+    <g data-depth=".15"><use href="#cloud" x="900" y="70"/><use href="#cloud" x="1380" y="250" transform="scale(.8)" transform-origin="1380 250"/><use href="#cloud" x="1080" y="300" transform="scale(.6)" transform-origin="1080 300"/></g>
+    <g data-depth=".3"><path d="M-200 700C100 560 380 600 620 650C860 700 1060 560 1300 590C1500 615 1700 660 1800 700V900H-200Z" fill="var(--hill)" stroke="#3a2622" stroke-width="5"/><path d="M-200 740C200 660 500 690 800 720C1100 750 1400 660 1800 720V900H-200Z" fill="var(--hill2)" stroke="#3a2622" stroke-width="5"/></g>
+    <g data-depth=".45" id="cards">
+      <g class="fc1" transform="translate(760 120) rotate(-5)"><use href="#tcard"/><text x="20" y="42" font-family="Fredoka" font-weight="600" font-size="25" fill="#3a2622">TC-101</text><rect x="106" y="18" width="48" height="28" rx="14" fill="#5cc28a" stroke="#3a2622" stroke-width="4"/><path d="M119 32l7 7 12-13" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+      <g class="fc2" transform="translate(1340 360) rotate(5)"><use href="#tcard"/><text x="20" y="42" font-family="Fredoka" font-weight="600" font-size="25" fill="#3a2622">TC-104</text><rect x="106" y="18" width="48" height="28" rx="14" fill="#f2796a" stroke="#3a2622" stroke-width="4"/><path d="M122 26l16 14M138 26l-16 14" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+    </g>
+    <g data-depth=".6"><g transform="translate(1440 760)"><use href="#reed"/></g><g transform="translate(1490 770) scale(.8)"><use href="#reed"/></g><g transform="translate(640 770) scale(.7)"><use href="#reed"/></g></g>
+    <g data-depth=".7"><path d="M-200 720H1800V900H-200Z" fill="var(--water2)"/><path d="M-200 722q30-10 60 0t60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0 60 0" fill="none" stroke="#3a2622" stroke-width="5"/></g>
+    <g data-depth=".82"><g id="duckwrap" transform="translate(640 372) scale(.95)">
+      <ellipse cx="400" cy="392" rx="190" ry="18" fill="#3a2622" opacity=".12"/>
+      <g id="rip" fill="none" stroke="#fff" stroke-width="4"><ellipse class="r" cx="400" cy="388" rx="200" ry="20"/><ellipse class="r" cx="400" cy="388" rx="200" ry="20"/></g>
+      <g id="bob" stroke="#3a2622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><g id="sq">
+        <path d="M490 300C522 282 548 300 536 326C528 342 504 340 494 328" fill="#FFD43B"/>
+        <g id="body">
+          <path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z" fill="#FFD43B"/>
+          <g clip-path="url(#cBody)" stroke="none"><ellipse cx="470" cy="330" rx="70" ry="110" fill="#F2B70F"/></g>
+          <path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z" fill="none"/>
+          <path id="wing" d="M304 280C276 292 274 334 300 348C312 352 320 340 318 326" fill="#FFD43B"/>
+          <path d="M400 284L362 266C354 278 354 298 362 308Z" fill="#7d93d6"/><path d="M400 284L438 266C446 278 446 298 438 308Z" fill="#7d93d6"/><circle cx="400" cy="287" r="11" fill="#6a80c4"/>
+        </g>
+        <g id="head">
+          <path d="M390 70C378 44 400 36 408 58C414 40 436 46 422 70" fill="#FFD43B"/>
+          <circle cx="400" cy="172" r="108" fill="#FFD43B"/>
+          <g clip-path="url(#cHead)" stroke="none"><circle cx="470" cy="210" r="96" fill="#F2B70F"/><circle cx="420" cy="188" r="104" fill="#FFD43B"/></g>
+          <circle cx="400" cy="172" r="108" fill="none"/>
+          <path d="M346 104l2 8M366 98l1 8" stroke-width="4"/>
+          <g stroke="none"><ellipse cx="328" cy="214" rx="17" ry="10" fill="#ff9fa8" opacity=".7"/><ellipse cx="472" cy="214" rx="17" ry="10" fill="#ff9fa8" opacity=".7"/></g>
+          <path id="wink" d="M344 184q12-12 24 0" fill="none" opacity="0"/>
+          <g id="eyeB" stroke="none"><ellipse cx="356" cy="182" rx="10" ry="12.5" fill="#3a2622"/><circle cx="359" cy="177" r="3.8" fill="#fff"/></g>
+          <g id="eyeF" stroke="none"><ellipse cx="444" cy="182" rx="10" ry="12.5" fill="#3a2622"/><circle cx="447" cy="177" r="3.8" fill="#fff"/></g>
+          <g fill="none" stroke-width="7"><circle cx="354" cy="180" r="36"/><circle cx="446" cy="180" r="36"/><path d="M390 176q10-8 20 0M318 176L296 168M482 176L504 168"/></g>
+          <g fill="none" stroke="#fff" stroke-width="5" opacity=".85"><path d="M330 166a26 26 0 0 1 16-18"/><path d="M422 166a26 26 0 0 1 16-18"/></g>
+          <path id="billB" d="M382 222C390 240 410 240 418 222" fill="#DE6410"/>
+          <path d="M366 212C364 196 436 196 434 212C432 226 416 230 400 230C384 230 368 226 366 212Z" fill="#FF8A1F"/>
+          <path d="M378 206q10-4 20-2" stroke="#fff" stroke-width="4" fill="none" opacity=".8"/>
+          <g stroke="none" fill="#3a2622"><circle cx="392" cy="210" r="2.4"/><circle cx="408" cy="210" r="2.4"/></g>
+        </g>
+        <g id="clip" transform="translate(436 262) rotate(9)">
+          <rect width="112" height="136" rx="14" fill="#e58f6e"/>
+          <rect x="12" y="22" width="88" height="104" rx="8" fill="#fffdf6" stroke-width="4"/>
+          <rect x="34" y="-10" width="44" height="24" rx="8" fill="#c9bfb7" stroke-width="5"/>
+          <g stroke-width="4" fill="none"><rect x="22" y="36" width="18" height="18" rx="5"/><rect x="22" y="64" width="18" height="18" rx="5"/><rect x="22" y="92" width="18" height="18" rx="5"/>
+            <path class="tk" d="M26 45l4 5 8-10" stroke="#3aa76d"/><path class="tk" d="M26 73l4 5 8-10" stroke="#3aa76d"/><path class="tk" d="M26 101l4 5 8-10" stroke="#3aa76d"/></g>
+          <g stroke="none" fill="#eadfd6"><rect x="48" y="41" width="40" height="8" rx="4"/><rect x="48" y="69" width="32" height="8" rx="4"/><rect x="48" y="97" width="36" height="8" rx="4"/></g>
+          <path d="M-8 74C-24 80 -22 104 -4 106C8 106 12 94 8 84" fill="#FFD43B"/>
+        </g>
+      </g></g>
+      <circle id="duckhit" cx="400" cy="230" r="190" fill="transparent" stroke="none"/>
+    </g></g>
+    <g data-depth="1" id="front"><path d="M-200 752q40-14 80 0t80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0 80 0V1000H-200Z" fill="var(--water)" stroke="#3a2622" stroke-width="5"/>
+      <g transform="translate(250 820)"><use href="#pad"/></g><g transform="translate(1250 850) scale(.8)"><use href="#pad"/></g>
+      <g stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".6"><path d="M80 800h70M460 830h50M900 805h80M1500 830h60"/></g></g>
+  </svg>
+  <div class="bubble" id="bubble">Quack!</div>
+</header>
+
+<section class="band" id="how"><div class="wrap">
+  <h2>From spreadsheet to sticky form in three steps</h2>
+  <p class="lead">Keep writing test cases where your team already writes them. Quack reads the sheet, works out what each column is, and floats one row at a time over the app.</p>
+  <div class="steps">
+    <svg class="trail" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path id="trail" d="M60 40C300 0 500 60 600 30S900 0 1140 40" fill="none" stroke="var(--mut)" stroke-width="4" stroke-dasharray="2 16" stroke-linecap="round"/></svg>
+    <div class="step">
+      <svg viewBox="0 0 360 220" aria-hidden="true"><g stroke="#3a2622" stroke-width="4" stroke-linejoin="round"><rect x="70" y="30" width="220" height="160" rx="14" fill="#fff"/><path d="M70 70H290M70 110H290M70 150H290M140 30V190M220 30V190" fill="none" stroke-width="3"/><rect x="70" y="30" width="220" height="40" rx="14" fill="#ffd23f"/><path d="M70 50V70H290V50" fill="#ffd23f"/></g><g fill="#3a2622" font-family="Nunito Sans" font-weight="800" font-size="15"><text x="84" y="56">ID</text><text x="152" y="56">Result</text><text x="232" y="56">Checks</text></g><g fill="#eadfd6"><rect x="84" y="84" width="40" height="10" rx="5"/><rect x="84" y="124" width="40" height="10" rx="5"/><rect x="84" y="164" width="40" height="10" rx="5"/></g><rect x="152" y="82" width="50" height="16" rx="8" fill="#5cc28a"/><rect x="152" y="122" width="50" height="16" rx="8" fill="#f2796a"/><path d="M250 30v-6l20 -14 20 14v6" fill="none" stroke="#3a2622" stroke-width="4"/></svg>
+      <h3>Drop in your sheet</h3><p>CSV, XLSX, XLS or ODS. Pick the worksheet and header row. Quack never runs formulas and never changes your file until you save.</p>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 360 220" aria-hidden="true"><g font-family="JetBrains Mono" font-size="14" fill="#3a2622"><rect x="30" y="34" width="300" height="38" rx="12" fill="#fff" stroke="#3a2622" stroke-width="4"/><text x="46" y="58">Result [enum: Pass|Fail]</text><rect x="30" y="92" width="300" height="38" rx="12" fill="#fff" stroke="#3a2622" stroke-width="4"/><text x="46" y="116">Checks [checklist: …]</text><rect x="30" y="150" width="300" height="38" rx="12" fill="#fff" stroke="#3a2622" stroke-width="4"/><text x="46" y="174">Notes</text></g><g stroke="#3a2622" stroke-width="3"><rect x="262" y="160" width="54" height="18" rx="9" fill="#ff9fa8"/><rect x="262" y="44" width="54" height="18" rx="9" fill="#7d93d6"/><rect x="262" y="102" width="54" height="18" rx="9" fill="#ffd23f"/></g></svg>
+      <h3>Quack reads the columns</h3><p>Hints like <code>[enum: Pass|Fail]</code> make a column exact. Without hints, Quack guesses from names and values: results become choices, checks become checkboxes, notes become text.</p>
+    </div>
+    <div class="step">
+      <svg viewBox="0 0 360 220" aria-hidden="true"><g stroke="#3a2622" stroke-width="4" stroke-linejoin="round"><rect x="24" y="30" width="250" height="170" rx="14" fill="#fff"/><path d="M24 58H274" fill="none"/><circle cx="42" cy="44" r="5" fill="#ff9fa8"/><circle cx="58" cy="44" r="5" fill="#ffd23f"/><rect x="44" y="76" width="120" height="12" rx="6" fill="#eadfd6" stroke="none"/><rect x="44" y="100" width="90" height="12" rx="6" fill="#eadfd6" stroke="none"/><rect x="178" y="52" width="160" height="148" rx="18" fill="#fff4d2"/><rect x="194" y="74" width="54" height="22" rx="8" fill="#3a2622"/><rect x="254" y="74" width="54" height="22" rx="8" fill="#fff"/><rect x="194" y="110" width="18" height="18" rx="5" fill="#fff"/><path d="M198 119l4 5 8-10" stroke="#3aa76d" fill="none"/><rect x="194" y="138" width="18" height="18" rx="5" fill="#fff"/><rect x="194" y="166" width="128" height="22" rx="8" fill="#ffd23f"/></g><g fill="#eadfd6"><rect x="220" y="114" width="70" height="10" rx="5"/><rect x="220" y="142" width="56" height="10" rx="5"/></g></svg>
+      <h3>Test with the form on top</h3><p>One row at a time, pinned above your app. J and K move rows, number keys set the result, and Playwright can fill whole rows for you.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band demo" id="demo"><div class="wrap">
+  <h2>Try it live: break the shop and watch Quack catch it</h2>
+  <p class="lead">This is a working mini shop with the Quack overlay on top. Each row in the sheet is tied to a real scripted test that clicks and types in the shop. Run them, switch on a bug, then run them again.</p>
+  <div class="dbar">
+    <div class="bugs" role="group" aria-label="Ship a bug"><span class="lbl">Ship a bug:</span>
+      <label><input type="checkbox" id="bugTax">Tax ignores discount</label>
+      <label><input type="checkbox" id="bugPromo">Promo is case-sensitive</label>
+      <label><input type="checkbox" id="bugEmpty">Empty basket can check out</label>
+    </div>
+    <label class="btn sm" for="up">Load your own CSV<input type="file" id="up" accept=".csv,text/csv" hidden></label>
+    <button class="btn sm" id="tpl" type="button">Copy CSV template</button>
+  </div>
+  <div class="stage" id="stage">
+    <div class="app" id="app">
+      <div class="abar"><i></i><i></i><i></i><span>pondsupply.example.test/checkout</span></div>
+      <div class="shop">
+        <h3>Pond Supply checkout</h3>
+        <div class="items" id="items"></div>
+        <div class="empty" data-t="empty" id="empty">Your basket is empty.</div>
+        <div class="row2">
+          <div class="f"><label for="promo">Promo code</label><div class="inl"><input type="text" id="promo" data-t="promo" autocomplete="off" placeholder="SAVE10"><button class="btn sm" type="button" data-t="apply" id="apply">Apply</button></div><div class="msg" data-t="promo-msg" id="promoMsg"></div></div>
+          <div class="f"><label for="state">Ship to</label><select id="state" data-t="state"><option value="CA">California</option><option value="NY">New York</option><option value="OR">Oregon</option><option value="TX">Texas</option></select></div>
+        </div>
+        <div class="totals"><div><span>Subtotal</span><span data-t="subtotal" id="tSub"></span></div><div><span>Discount</span><span data-t="discount" id="tDis"></span></div><div><span>Tax</span><span data-t="tax" id="tTax"></span></div><div class="t"><span>Total</span><span data-t="total" id="tTot"></span></div></div>
+        <div class="row2">
+          <div class="f"><label for="card">Card number</label><input type="text" id="card" data-t="card" inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242"></div>
+          <div class="f"><label for="email">Receipt email</label><input type="email" id="email" data-t="email" autocomplete="off" placeholder="you@example.test"></div>
+        </div>
+        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn y" type="button" id="place" data-t="place">Place order</button><span class="msg" data-t="pay-msg" id="payMsg"></span></div>
+        <div class="confirm" data-t="confirm" id="confirm">Order <span id="oid"></span> placed. Total <span data-t="confirm-total" id="cTot"></span>. Receipt on its way.</div>
+      </div>
+      <svg class="ghost" id="ghost" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 3l20 9-8 3-3 9z" fill="#ffd23f" stroke="#3a2622" stroke-width="2.5" stroke-linejoin="round"/></svg>
+    </div>
+    <div class="ov" id="ov" aria-label="Quack overlay">
+      <div class="ovh" id="ovh"><svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="13" fill="#FFD43B" stroke="#3a2622" stroke-width="2.4"/><circle cx="11" cy="16" r="4.5" fill="none" stroke="#3a2622" stroke-width="2"/><circle cx="21" cy="16" r="4.5" fill="none" stroke="#3a2622" stroke-width="2"/><ellipse cx="16" cy="22.5" rx="4" ry="2.4" fill="#FF8A1F" stroke="#3a2622" stroke-width="1.6"/></svg><b id="fname"></b><small id="pos"></small></div>
+      <div class="strip" id="strip"></div>
+      <div id="rowinfo"></div>
+      <div id="fields" style="display:grid;gap:10px"></div>
+      <div class="acts"><button class="btn y sm" id="runRow" type="button">Run row</button><button class="btn sm" id="runAll" type="button">Run all</button><button class="btn sm" id="prev" type="button">Back (K)</button><button class="btn sm" id="next" type="button">Next (J)</button></div>
+      <pre class="log" id="log" aria-live="polite"></pre>
+    </div>
+  </div>
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h3>The sheet, updating as you test</h3><button class="btn sm" id="copyRes" type="button">Copy results as CSV</button></div>
+    <div class="scroll" style="margin-top:12px"><table id="sheetT"></table></div>
+    <p class="note" id="copyNote">Everything here runs in your browser on sample data. The real app writes results back into your own file.</p>
+  </div>
+</div></section>
+
+<section class="band" id="features"><div class="wrap">
+  <h2>Built for a full regression pass, not a single click</h2>
+  <div class="feat" id="feat"></div>
+</div></section>
+
+<section class="band" id="playwright" style="background:var(--panel);border-block:3px solid var(--o)"><div class="wrap pw">
+  <div>
+    <h2>Playwright fills the rows it can run</h2>
+    <p class="lead">Tag a test with its row ID and add the Quack reporter. Run one row from the overlay, a filter, or the whole sheet. Results, durations and trace links land in the right rows while you keep testing the rest by hand.</p>
+    <ul class="pts">
+      <li>Rows without a test stay manual. Nothing is marked passed by accident.</li>
+      <li>Headless CI runs import the reporter's JSON into the same session.</li>
+      <li>A failed row keeps the assertion message and trace, ready for a bug report.</li>
+    </ul>
+  </div>
+  <div>
+    <div class="code"><div class="ch"><span>tests/checkout.spec.ts</span><button type="button" data-copy="c1">Copy</button></div><pre id="c1"><span class="k">import</span> { test, expect } <span class="k">from</span> <span class="s">'@playwright/test'</span>;
+
+<span class="fn">test</span>(<span class="s">'promo code applies @row:TC-102'</span>, <span class="k">async</span> ({ page }) =&gt; {
+  <span class="k">await</span> page.<span class="fn">goto</span>(<span class="s">'/checkout'</span>);
+  <span class="k">await</span> page.<span class="fn">getByTestId</span>(<span class="s">'promo'</span>).<span class="fn">fill</span>(<span class="s">'save10'</span>);
+  <span class="k">await</span> page.<span class="fn">getByTestId</span>(<span class="s">'apply'</span>).<span class="fn">click</span>();
+  <span class="k">await</span> <span class="fn">expect</span>(page.<span class="fn">getByTestId</span>(<span class="s">'total'</span>)).<span class="fn">toHaveText</span>(<span class="s">'$21.24'</span>);
+});</pre></div>
+    <div class="code"><div class="ch"><span>playwright.config.ts</span><button type="button" data-copy="c2">Copy</button></div><pre id="c2">reporter: [
+  [<span class="s">'list'</span>],
+  [<span class="s">'@quack/reporter'</span>, { sheet: <span class="s">'checkout_regression.xlsx'</span> }],
+],</pre></div>
+  </div>
+</div></section>
+
+<section class="band" id="platforms"><div class="wrap">
+  <h2>Native on every desk your testers use</h2>
+  <p class="lead">One Rust core does the reading, inference, session log and Playwright bridge. Each platform gets a native overlay so it floats properly without stealing focus.</p>
+  <div class="plats">
+    <div class="pc"><span class="st">In development</span><h3>Windows</h3><ul><li>Rust overlay, always on top</li><li>Click-through with one key</li><li>Follows the window you test</li></ul></div>
+    <div class="pc"><span class="st">In development</span><h3>Linux</h3><ul><li>Same Rust overlay</li><li>X11, and Wayland where layer-shell is offered</li><li>AppImage and .deb</li></ul></div>
+    <div class="pc"><span class="st">Planned</span><h3>macOS</h3><ul><li>Swift overlay in a non-activating panel</li><li>Never steals focus from your app</li><li>Shares the Rust core</li></ul></div>
+  </div>
+  <div class="ai">
+    <div class="pc"><h3>Ask Quack, with your own Claude key</h3><p style="color:var(--mut)">Paste your Claude API key once. It stays in your system keychain. When a row fails, Claude reads the trace and the row, explains the likely cause, and drafts a bug report for you to edit.</p></div>
+    <div class="pc"><h3>An MCP server for your agents</h3><p style="color:var(--mut)">Quack shares the open session over MCP, so Claude Code or any MCP client can list rows, run one in Playwright and record the result.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="faq" style="padding-top:0"><div class="wrap" style="max-width:860px">
+  <h2>Questions</h2>
+  <div style="margin-top:18px">
+    <details><summary>Does my test data leave my machine?</summary><p>No. Sheets, sessions and results stay on your computer. The only exception is Ask Quack: when you use it, the failing row and its trace go to Claude through your own API key.</p></details>
+    <details><summary>Do I have to change my spreadsheet?</summary><p>No. Quack guesses column types from names and values. Hints in headers, like <code>Result [enum: Pass|Fail|Blocked|Skip]</code>, just make the guess exact. Results are written back with your formatting kept.</p></details>
+    <details><summary>Do I need Playwright?</summary><p>No. Quack works fully by hand. Playwright is there for the rows you have automated, so you stop re-checking them manually.</p></details>
+    <details><summary>Why is macOS later?</summary><p>The macOS overlay is native Swift so it can float above another app without taking its focus. It shares the same core, so it arrives with the same features.</p></details>
+    <details><summary>Will it work on GNOME with Wayland?</summary><p>Partly. GNOME does not offer the layer-shell that lets a window pin itself over another app, so there Quack runs as a normal always-on-top window and says so.</p></details>
+  </div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <div><h2 style="font-size:clamp(28px,3.6vw,40px)">Quack is in development.</h2><p style="margin-top:10px">Built with a Rust core, a Rust overlay for Windows and Linux, and a Swift overlay for macOS. The demo above uses sample data.</p><div class="cta"><a class="btn y" href="#demo">Run the demo again</a><a class="btn" href="#top">Back to the pond</a></div></div>
+  <svg width="220" height="150" viewBox="0 0 220 150" aria-label="Quack asleep on a lily pad"><ellipse cx="110" cy="132" rx="100" ry="16" fill="#9fd8a6" stroke="#3a2622" stroke-width="4"/><g stroke="#3a2622" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path d="M50 118C46 74 76 58 110 58C144 58 172 74 168 118Z" fill="#FFD43B"/><circle cx="110" cy="62" r="42" fill="#FFD43B"/><path d="M90 62q6 5 12 0M118 62q6 5 12 0" fill="none"/><path d="M100 76C100 70 120 70 120 76C120 82 112 84 110 84C108 84 100 82 100 76Z" fill="#FF8A1F"/><path d="M106 22C102 12 112 10 112 20" fill="none"/></g><g fill="#ff9fa8" opacity=".7"><ellipse cx="82" cy="74" rx="8" ry="5"/><ellipse cx="138" cy="74" rx="8" ry="5"/></g><text x="156" y="30" font-family="Fredoka" font-weight="600" font-size="20" fill="var(--mut)">z</text><text x="172" y="16" font-family="Fredoka" font-weight="600" font-size="15" fill="var(--mut)">z</text></svg>
+</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const G=window.gsap,ST=window.ScrollTrigger;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---------- features ---------- */
+const ICON={
+ cols:'<rect x="6" y="10" width="44" height="36" rx="8" fill="#ffd23f"/><path d="M6 22h44M22 10v36M36 10v36" fill="none"/>',
+ keys:'<rect x="4" y="14" width="22" height="22" rx="6" fill="#fff"/><rect x="30" y="14" width="22" height="22" rx="6" fill="#ff9fa8"/><text x="10" y="31" font-size="15" font-family="Fredoka" stroke="none" fill="#3a2622">J</text><text x="36" y="31" font-size="15" font-family="Fredoka" stroke="none" fill="#3a2622">K</text>',
+ cam:'<rect x="6" y="16" width="44" height="30" rx="8" fill="#7d93d6"/><circle cx="28" cy="31" r="9" fill="#fff"/><path d="M18 16l4-6h12l4 6" fill="#7d93d6"/>',
+ save:'<path d="M10 8h28l10 10v30H10z" fill="#fff"/><rect x="18" y="30" width="22" height="18" fill="#9fd8a6"/><rect x="18" y="8" width="16" height="10" fill="#ffd23f"/>',
+ undo:'<path d="M18 16l-10 10 10 10" fill="none"/><path d="M8 26h24a14 14 0 0 1 0 28" fill="none" transform="translate(0 -6)"/>',
+ diff:'<rect x="6" y="10" width="20" height="36" rx="6" fill="#9fd8a6"/><rect x="30" y="10" width="20" height="36" rx="6" fill="#f2796a"/>'
+};
+const FEAT=[["cols","Reads your columns","Choices, checklists and notes are picked from headers and values. Header hints settle any doubt."],["keys","Keyboard all the way","J and K move rows, number keys set the result, Space ticks a check. No mouse needed for a full pass."],["cam","Evidence on the row","Drag a box to grab a screenshot or short clip. It stays with the row and goes into any bug you file."],["save","Results back in your file","Written into the original XLSX with colours, widths and formulas kept, or into a new results column."],["undo","Undo, and resume after a crash","Every edit goes into a local log. Close the laptop mid-pass and pick up on the same row."],["diff","Run diffs and flaky flags","Compare two passes of the same sheet. Rows that flip between pass and fail with no code change get flagged."]];
+$('#feat').innerHTML=FEAT.map(f=>`<div class="fc"><svg viewBox="0 0 56 56" aria-hidden="true"><g stroke="#3a2622" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${ICON[f[0]]}</g></svg><h3>${esc(f[1])}</h3><p>${esc(f[2])}</p></div>`).join('');
+$$('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('#'+b.dataset.copy).textContent);b.textContent='Copied'}catch(e){b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1500)}));
+
+/* ---------- the shop (app under test) ---------- */
+const bug={tax:false,promo:false,empty:false};
+const PRODUCTS=[["duck","Rubber duck, classic","Squeaks on test failure",800,"#fff4d2"],["float","Lily pad float","Seats one duck",1400,"#9fd8a6"],["net","Pond net","For catching bugs",2200,"#a3d4f3"]];
+const RATE={CA:725,NY:400,OR:0,TX:625};
+const shop={qty:{},promo:'',state:'CA',order:null,seq:1041};
+const money=c=>(c<0?'−':'')+'$'+(Math.abs(c)/100).toFixed(2);
+$('#items').innerHTML=PRODUCTS.map(p=>`<div class="item"><span class="pic" style="background:${p[4]}"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" fill="#FFD43B" stroke="#3a2622" stroke-width="2"/><ellipse cx="17" cy="14" rx="3.5" ry="2" fill="#FF8A1F" stroke="#3a2622" stroke-width="1.5"/></svg></span><div><b>${p[1]}</b><small>${p[2]}</small></div><div class="qty"><button type="button" data-t="qty-minus-${p[0]}" data-q="${p[0]}" data-d="-1" aria-label="One less ${p[1]}">−</button><output data-t="qty-${p[0]}" id="q-${p[0]}">0</output><button type="button" data-t="qty-plus-${p[0]}" data-q="${p[0]}" data-d="1" aria-label="One more ${p[1]}">+</button></div><span class="price" data-t="line-${p[0]}" id="l-${p[0]}"></span></div>`).join('');
+const calc=()=>{
+  const sub=PRODUCTS.reduce((s,p)=>s+shop.qty[p[0]]*p[3],0);
+  const dis=shop.promo==='SAVE10'?Math.round(sub*.10):0;
+  const rate=RATE[shop.state];
+  const taxable=bug.tax?sub:sub-dis;
+  const tax=Math.round(taxable*rate/10000);
+  return {sub,dis,tax,tot:sub-dis+tax};
+};
+const render=()=>{
+  const c=calc(),n=PRODUCTS.reduce((s,p)=>s+shop.qty[p[0]],0);
+  PRODUCTS.forEach(p=>{$('#q-'+p[0]).textContent=shop.qty[p[0]];$('#l-'+p[0]).textContent=money(shop.qty[p[0]]*p[3])});
+  $('#tSub').textContent=money(c.sub);$('#tDis').textContent=c.dis?money(-c.dis):'$0.00';$('#tTax').textContent=money(c.tax);$('#tTot').textContent=money(c.tot);
+  $('#empty').style.display=n?'none':'block';
+  $('#place').disabled=!n&&!bug.empty;
+};
+const resetShop=()=>{PRODUCTS.forEach((p,i)=>shop.qty[p[0]]=i<2?1:0);shop.promo='';shop.state='CA';shop.order=null;$('#promo').value='';$('#card').value='';$('#email').value='';$('#state').value='CA';$('#promoMsg').textContent='';$('#promoMsg').className='msg';$('#payMsg').textContent='';$('#payMsg').className='msg';$('#confirm').style.display='none';render()};
+$('#items').addEventListener('click',e=>{const b=e.target.closest('button[data-q]');if(!b)return;const k=b.dataset.q;shop.qty[k]=Math.max(0,Math.min(9,shop.qty[k]+ +b.dataset.d));render()});
+$('#apply').addEventListener('click',()=>{const raw=$('#promo').value.trim(),code=bug.promo?raw:raw.toUpperCase();const m=$('#promoMsg');if(code==='SAVE10'){shop.promo='SAVE10';m.textContent='SAVE10 applied';m.className='msg ok'}else{shop.promo='';m.textContent=raw?'Code not recognised':'Enter a code';m.className='msg bad'}render()});
+$('#state').addEventListener('change',e=>{shop.state=e.target.value;render()});
+const luhn=s=>{let sum=0,alt=false;for(let i=s.length-1;i>=0;i--){let d=+s[i];if(alt){d*=2;if(d>9)d-=9}sum+=d;alt=!alt}return s.length>=12&&sum%10===0};
+$('#place').addEventListener('click',()=>{
+  const m=$('#payMsg'),num=$('#card').value.replace(/\s+/g,'');$('#confirm').style.display='none';
+  if(!/^\d+$/.test(num)||!luhn(num)){m.textContent='Card number is not valid';m.className='msg bad';return}
+  if(num==='4000000000000002'){m.textContent='Card declined';m.className='msg bad';return}
+  shop.seq++;m.textContent='';$('#oid').textContent='PS-'+shop.seq;$('#cTot').textContent=$('#tTot').textContent;$('#confirm').style.display='block';
+});
+['Tax','Promo','Empty'].forEach(k=>$('#bug'+k).addEventListener('change',e=>{bug[k.toLowerCase()]=e.target.checked;render()}));
+resetShop();
+
+/* ---------- a tiny Playwright-like page API driving the shop ---------- */
+let speed=420,stop=false;
+const app=$('#app'),ghost=$('#ghost');
+const el=t=>{const e=app.querySelector(`[data-t="${t}"]`);if(!e)throw new Fail(`locator getByTestId('${t}') resolved to 0 elements`);return e};
+class Fail extends Error{}
+const point=async e=>{
+  const a=app.getBoundingClientRect(),r=e.getBoundingClientRect();
+  ghost.style.opacity=1;ghost.style.transform=`translate(${r.left-a.left+r.width/2-4}px,${r.top-a.top+r.height/2-4}px)`;
+  e.classList.add('hit');await sleep(RM?60:speed);e.classList.remove('hit');
+};
+const page={
+  async click(t){const e=el(t);say(`  › await page.getByTestId('${t}').click()`,'d');await point(e);if(e.disabled)throw new Fail(`getByTestId('${t}') is disabled, click timed out`);e.click()},
+  async fill(t,v){const e=el(t);say(`  › await page.getByTestId('${t}').fill('${v}')`,'d');await point(e);e.value='';for(const ch of v){e.value+=ch;if(!RM)await sleep(Math.min(40,speed/12))}e.dispatchEvent(new Event('input'))},
+  async select(t,v){const e=el(t);say(`  › await page.getByTestId('${t}').selectOption('${v}')`,'d');await point(e);e.value=v;e.dispatchEvent(new Event('change'))},
+  async text(t,want){const e=el(t);say(`  › expect(getByTestId('${t}')).toHaveText('${want}')`,'d');await point(e);const got=e.textContent.trim();if(got!==want)throw new Fail(`expect(getByTestId('${t}')).toHaveText('${want}')\n    received '${got}'`)},
+  async visible(t,on=true){const e=el(t);say(`  › expect(getByTestId('${t}')).${on?'toBeVisible':'toBeHidden'}()`,'d');if(on)await point(e);const v=e.offsetParent!==null&&getComputedStyle(e).display!=='none';if(v!==on)throw new Fail(`expect(getByTestId('${t}')).${on?'toBeVisible':'toBeHidden'}() failed`)},
+  async disabled(t){const e=el(t);say(`  › expect(getByTestId('${t}')).toBeDisabled()`,'d');await point(e);if(!e.disabled)throw new Fail(`expect(getByTestId('${t}')).toBeDisabled()\n    received: enabled`)}
+};
+/* expectations come from the shop's written spec, not from its code */
+const TESTS={
+ 'TC-101':async p=>{await p.click('qty-plus-net');await p.text('subtotal','$44.00');await p.text('tax','$3.19');await p.text('total','$47.19')},
+ 'TC-102':async p=>{await p.fill('promo','save10');await p.click('apply');await p.text('promo-msg','SAVE10 applied');await p.text('discount','−$2.20');await p.text('total','$21.24')},
+ 'TC-103':async p=>{await p.fill('promo','FREEDUCK');await p.click('apply');await p.text('promo-msg','Code not recognised');await p.text('discount','$0.00')},
+ 'TC-104':async p=>{await p.select('state','CA');await p.fill('promo','SAVE10');await p.click('apply');await p.text('tax','$1.44');await p.text('total','$21.24')},
+ 'TC-105':async p=>{await p.fill('card','4000 0000 0000 0002');await p.fill('email','tester@example.test');await p.click('place');await p.text('pay-msg','Card declined');await p.visible('confirm',false)},
+ 'TC-106':async p=>{await p.fill('card','4242 4242 4242 4242');await p.fill('email','tester@example.test');await p.click('place');await p.visible('confirm');await p.text('confirm-total','$23.60')},
+ 'TC-107':async p=>{await p.click('qty-minus-duck');await p.click('qty-minus-float');await p.visible('empty');await p.disabled('place')}
+};
+
+/* ---------- CSV + schema inference (same rules as quack-core) ---------- */
+const parseCSV=t=>{t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===','){row.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);rows.push(row);row=[];f=''}else f+=c}
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  const nz=rows.filter(r=>r.some(c=>c.trim()!==''));if(!nz.length)return null;
+  const head=nz[0].map(h=>h.trim()),w=head.length;
+  return {head,rows:nz.slice(1,501).map(r=>{const x=r.slice(0,w);while(x.length<w)x.push('');return x})};
+};
+const hint=h=>{const m=h.match(/^(.*?)\s*\[\s*(\w+)\s*(?::\s*([^\]]*))?\]\s*$/);if(!m)return [h.trim(),null];
+  const name=m[1].trim(),k=m[2].toLowerCase(),opts=[...new Set((m[3]||'').split(/[|;]/).map(s=>s.trim()).filter(Boolean))];
+  const kind=k==='enum'?{kind:'enum',options:opts}:k==='checklist'?{kind:'checklist',items:opts}:['id','info','text'].includes(k)?{kind:k}:null;return [name,kind]};
+const infer=(head,rows)=>{let idDone=false;return head.map((h,i)=>{
+  let [name,kind]=hint(h);const vals=rows.map(r=>r[i].trim()).filter(Boolean),lo=name.toLowerCase();
+  if(kind){if(kind.kind==='id')idDone=true;return {i,name,...kind}}
+  if(!idDone&&(/^(id|key|test id|case id|tc id)$/.test(lo)||(vals.length&&vals.every(v=>/^[A-Za-z]+-\d+$/.test(v))&&new Set(vals).size===vals.length))){idDone=true;return {i,name,kind:'id'}}
+  if(/note|comment|actual/.test(lo))return {i,name,kind:'text'};
+  if(/^expected\b/.test(lo))return {i,name,kind:'info'};
+  if(/\b(result|status|outcome)\b/.test(lo)){const seen=[...new Set(vals)],o=[];['Pass','Fail','Blocked','Skip'].forEach(d=>o.push(seen.find(v=>v.toLowerCase()===d.toLowerCase())||d));seen.forEach(v=>{if(!o.some(x=>x.toLowerCase()===v.toLowerCase()))o.push(v)});return {i,name,kind:'enum',options:o}}
+  if(/check/.test(lo))return {i,name,kind:'checklist',items:[...new Set(vals.flatMap(v=>v.split(';')).map(s=>s.trim()).filter(Boolean))]};
+  const d=[...new Set(vals)];if(vals.length>=3&&d.length<=6&&vals.every(v=>v.length<=24)&&d.length<vals.length)return {i,name,kind:'enum',options:d};
+  return {i,name,kind:'info'}})};
+
+const SAMPLE=`ID,Scenario,Expected,Result [enum: Pass|Fail|Blocked|Skip],Checks [checklist: Steps run|Expected matches|No errors|Trace saved],Notes
+TC-101,Add a pond net to the basket,"Subtotal $44.00, tax $3.19, total $47.19",,,
+TC-102,Promo code save10 in lower case,SAVE10 applied and total $21.24,,,
+TC-103,Unknown promo code,Code not recognised and no discount,,,
+TC-104,California tax on a discounted basket,Tax is 7.25% of the discounted subtotal: $1.44,,,
+TC-105,Declined card,Card declined and no order placed,,,
+TC-106,Valid card places the order,Confirmation shows total $23.60,,,
+TC-107,Remove the last items,Empty basket message and Place order disabled,,,
+TC-108,Gift wrap note prints on the receipt,Note appears on the printed receipt,Blocked,,Printer not set up in staging`;
+
+/* ---------- overlay ---------- */
+let S=null,cur=0,running=false;
+const load=(text,name)=>{const p=parseCSV(text);if(!p||!p.head.length){say('That file has no header row.','r');return false}
+  S={name,head:p.head,rows:p.rows,cols:infer(p.head,p.rows)};S.resCol=S.cols.find(c=>c.kind==='enum'&&/result|status|outcome/i.test(c.name))||S.cols.find(c=>c.kind==='enum');
+  S.idCol=S.cols.find(c=>c.kind==='id');S.ckCol=S.cols.find(c=>c.kind==='checklist');S.txCol=S.cols.find(c=>c.kind==='text');
+  cur=0;drawAll();return true};
+const rid=r=>S.idCol?S.rows[r][S.idCol.i].trim():'Row '+(r+1);
+const setCell=(r,i,v)=>{S.rows[r][i]=v;const td=$(`#sheetT td[data-c="${r}-${i}"]`);if(td){td.textContent=v;td.classList.remove('flash');void td.offsetWidth;td.classList.add('flash')}drawStrip()};
+const drawStrip=()=>{$('#strip').innerHTML=S.rows.map((r,i)=>{const v=S.resCol?r[S.resCol.i].trim():'';return `<button type="button" data-i="${i}" class="${v?'s-'+esc(v):''} ${i===cur?'cur':''}" aria-label="Row ${i+1} ${esc(v||'not run')}">${i+1}</button>`}).join('');$('#pos').textContent=`Row ${cur+1} of ${S.rows.length}`};
+const drawRow=()=>{
+  const r=S.rows[cur];
+  $('#rowinfo').innerHTML=`<div class="rid">${esc(rid(cur))}</div><div class="info">${S.cols.filter(c=>c.kind==='info').map(c=>`<span><b>${esc(c.name)}:</b> ${esc(r[c.i])}</span>`).join('')}</div>`;
+  $('#fields').innerHTML=S.cols.filter(c=>['enum','checklist','text'].includes(c.kind)).map(c=>{
+    const v=r[c.i].trim();
+    if(c.kind==='enum')return `<div class="fl"><span>${esc(c.name)} <small>choice${c===S.resCol?', keys 1 to '+Math.min(9,c.options.length):''}</small></span><div class="seg" data-c="${c.i}">${c.options.map(o=>`<button type="button" data-v="${esc(o)}" aria-pressed="${v===o}">${esc(o)}</button>`).join('')}</div></div>`;
+    if(c.kind==='checklist'){const on=v.split(';').map(s=>s.trim());return `<div class="fl"><span>${esc(c.name)} <small>checklist</small></span><div class="cks" data-c="${c.i}">${c.items.map(o=>`<label><input type="checkbox" value="${esc(o)}" ${on.includes(o)?'checked':''}>${esc(o)}</label>`).join('')}</div></div>`}
+    return `<div class="fl"><span>${esc(c.name)} <small>text</small></span><textarea data-c="${c.i}" rows="1" aria-label="${esc(c.name)}">${esc(v)}</textarea></div>`}).join('');
+  $$('#sheetT tbody tr').forEach((tr,i)=>tr.classList.toggle('cur',i===cur));
+  drawStrip();busy(running);
+};
+const drawSheet=()=>{$('#sheetT').innerHTML=`<thead><tr>${S.head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${S.rows.map((r,ri)=>`<tr>${r.map((v,ci)=>`<td data-c="${ri}-${ci}">${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>`};
+const drawAll=()=>{$('#fname').textContent=S.name;drawSheet();drawRow();log.textContent='';say(`Loaded ${S.name}: ${S.rows.length} rows. `+S.cols.map(c=>`${c.name} → ${c.kind}`).join(', '),'y')};
+const busy=b=>{['#runRow','#runAll','#prev','#next','#up','#tpl'].forEach(s=>$(s).disabled=b);$('#runAll').disabled=false;$('#runAll').textContent=b?'Stop':'Run all';$$('#fields button,#fields input,#fields textarea').forEach(x=>x.disabled=b)};
+const go=i=>{if(running||!S)return;cur=(i+S.rows.length)%S.rows.length;drawRow()};
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('#fields').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;const i=+b.closest('.seg').dataset.c,v=b.dataset.v;setCell(cur,i,S.rows[cur][i]===v?'':v);drawRow()});
+$('#fields').addEventListener('change',e=>{const w=e.target.closest('.cks');if(!w)return;const i=+w.dataset.c,c=S.cols.find(x=>x.i===i);setCell(cur,i,[...w.querySelectorAll('input:checked')].map(x=>x.value).sort((a,b)=>c.items.indexOf(a)-c.items.indexOf(b)).join('; '))});
+$('#fields').addEventListener('input',e=>{if(e.target.matches('textarea'))setCell(cur,+e.target.dataset.c,e.target.value)});
+$('#next').addEventListener('click',()=>go(cur+1));$('#prev').addEventListener('click',()=>go(cur-1));
+$('#stage').addEventListener('keydown',e=>{if(e.target.matches('input,textarea,select')||running||!S)return;const k=e.key.toLowerCase();
+  if(k==='j'){go(cur+1);e.preventDefault()}else if(k==='k'){go(cur-1);e.preventDefault()}
+  else if(/^[1-9]$/.test(k)&&S.resCol&&S.resCol.options[+k-1]){setCell(cur,S.resCol.i,S.resCol.options[+k-1]);drawRow();e.preventDefault()}});
+
+const log=$('#log');
+const say=(t,c)=>{const s=document.createElement('span');if(c)s.className=c;s.textContent=t+'\n';log.appendChild(s);log.scrollTop=log.scrollHeight};
+const ITEMS=['Steps run','Expected matches','No errors','Trace saved'];
+const runOne=async r=>{
+  const id=rid(r),t=TESTS[id];cur=r;drawRow();
+  say(`$ npx playwright test --grep @row:${id}`,'');
+  if(!t){say(`  no test tagged @row:${id}, left for manual testing`,'y');return}
+  resetShop();const t0=performance.now();let fail=null,crash=null;
+  try{await t(page)}catch(e){if(e instanceof Fail)fail=e.message;else crash=String(e&&e.message||e)}
+  ghost.style.opacity=0;const dur=((performance.now()-t0)/1000).toFixed(1);
+  const done=fail?['Steps run','No errors','Trace saved']:crash?['Trace saved']:ITEMS;
+  if(S.resCol)setCell(r,S.resCol.i,fail||crash?(crash?'Blocked':'Fail'):'Pass');
+  if(S.ckCol)setCell(r,S.ckCol.i,S.ckCol.items.filter(x=>done.includes(x)).join('; '));
+  if(S.txCol)setCell(r,S.txCol.i,fail?fail.replace(/\n\s*/g,' '):crash?'Test crashed: '+crash:'');
+  if(fail){say(`  ✘ ${id} (${dur}s)`,'r');say('    '+fail,'r')}else if(crash){say(`  ✘ ${id} crashed: ${crash}`,'r')}else say(`  ✓ ${id} (${dur}s)`,'g');
+  say(`quack: ${id} → ${fail?'Fail':crash?'Blocked':'Pass'}, trace saved`,'y');drawRow();
+};
+$('#runRow').addEventListener('click',async()=>{if(running||!S)return;running=true;stop=false;busy(true);log.textContent='';await runOne(cur);running=false;busy(false)});
+$('#runAll').addEventListener('click',async()=>{if(running){stop=true;say('Stopping after this row…','y');return}if(!S)return;running=true;stop=false;busy(true);log.textContent='';
+  let p=0,f=0,m=0;for(let r=0;r<S.rows.length&&!stop;r++){await runOne(r);const v=S.resCol?S.rows[r][S.resCol.i]:'';if(!TESTS[rid(r)])m++;else if(v==='Pass')p++;else f++}
+  say(`\n${p} passed, ${f} failed, ${m} manual`,f?'r':'g');running=false;busy(false)});
+
+$('#up').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(f.size>2e6){say('That file is over 2 MB; the demo keeps it small.','r');return}
+  f.text().then(t=>{if(load(t,f.name))resetShop()}).catch(()=>say('Could not read that file.','r'));e.target.value=''});
+$('#tpl').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(SAMPLE);$('#tpl').textContent='Template copied'}catch(e){$('#tpl').textContent='Copy blocked'}setTimeout(()=>$('#tpl').textContent='Copy CSV template',1600)});
+const toCSV=()=>[S.head,...S.rows].map(r=>r.map(v=>/[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v).join(',')).join('\n');
+$('#copyRes').addEventListener('click',async()=>{if(!S)return;try{await navigator.clipboard.writeText(toCSV());$('#copyRes').textContent='Copied'}catch(e){$('#copyRes').textContent='Copy blocked by the browser'}setTimeout(()=>$('#copyRes').textContent='Copy results as CSV',1600)});
+
+/* drag the overlay by its header */
+{const ov=$('#ov'),h=$('#ovh');let d=null;
+ h.addEventListener('pointerdown',e=>{if(getComputedStyle(ov).position!=='absolute')return;d={x:e.clientX,y:e.clientY,l:ov.offsetLeft,t:ov.offsetTop};h.setPointerCapture(e.pointerId)});
+ h.addEventListener('pointermove',e=>{if(!d)return;const st=$('#stage');ov.style.right='auto';ov.style.left=Math.max(0,Math.min(st.clientWidth-ov.offsetWidth,d.l+e.clientX-d.x))+'px';ov.style.top=Math.max(0,d.t+e.clientY-d.y)+'px'});
+ h.addEventListener('pointerup',()=>d=null)}
+load(SAMPLE,'checkout_regression.csv');
+
+/* ---------- hero: parallax pond and the duck ---------- */
+{const st=$('#stars');let h='';let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;for(let i=0;i<40;i++)h+=`<circle cx="${(rnd()*1600)|0}" cy="${(rnd()*420)|0}" r="${(1+rnd()*2.5).toFixed(1)}"/>`;st.innerHTML=h;
+ const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+ const theme=()=>{st.style.opacity=dark()?.9:0};theme();
+ const themeObs=new MutationObserver(theme);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change',theme)}
+const LINES=["Quack!","Row 3 passed.","Did you check the tax line?","Explain it to me slowly.","I found a bug!","Trace attached."];
+let li=0,bt,ticks=2;
+const tk=$$('#scene .tk');tk.forEach((p,i)=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=i<2?0:L});
+const tick=(p,on)=>{const L=p.getTotalLength();if(G&&!RM)G.to(p,{strokeDashoffset:on?0:L,duration:.35});else p.style.strokeDashoffset=on?0:L};
+const bubble=$('#bubble');
+$('#duckhit').addEventListener('click',()=>{
+  const r=$('#head').getBoundingClientRect(),hr=$('#top').getBoundingClientRect();
+  bubble.textContent=LINES[li++%LINES.length];bubble.style.left=(r.right-hr.left-10)+'px';bubble.style.top=(r.top-hr.top-10)+'px';bubble.classList.add('on');clearTimeout(bt);bt=setTimeout(()=>bubble.classList.remove('on'),1600);
+  if(ticks<3){tick(tk[ticks],1);ticks++}else{tk.forEach(p=>tick(p,0));ticks=0}
+  if(G&&!RM)G.timeline().to('#sq',{scaleY:.9,scaleX:1.06,duration:.12,ease:'power2.out'}).to('#billB',{scaleY:1.7,duration:.1},.05).set('#eyeB',{opacity:0},0).set('#wink',{opacity:1},0).to('#wing',{rotation:16,duration:.15,yoyo:true,repeat:3},.05).to('#sq',{scaleY:1,scaleX:1,duration:.6,ease:'elastic.out(1,.45)'},.12).to('#billB',{scaleY:1,duration:.25},.2).set('#eyeB',{opacity:1},.9).set('#wink',{opacity:0},.9);
+});
+if(G){
+  G.set('#head',{svgOrigin:'400 268'});G.set('#billB',{svgOrigin:'400 222'});G.set('#sq',{svgOrigin:'400 394'});G.set('#wing',{svgOrigin:'316 286'});
+  const hr=G.quickTo('#head','rotation',{duration:.6,ease:'power3.out'}),hx=G.quickTo('#head','x',{duration:.6,ease:'power3.out'}),
+   exf=G.quickTo('#eyeF','x',{duration:.25}),eyf=G.quickTo('#eyeF','y',{duration:.25}),exb=G.quickTo('#eyeB','x',{duration:.25}),eyb=G.quickTo('#eyeB','y',{duration:.25});
+  const layers=$$('#scene [data-depth]').map(l=>({l,d:+l.dataset.depth,x:G.quickTo(l,'x',{duration:1,ease:'power3.out'})}));
+  addEventListener('pointermove',e=>{
+    const h=$('#head').getBoundingClientRect();if(h.bottom<0)return;
+    const nx=Math.max(-1,Math.min(1,(e.clientX-(h.left+h.width/2))/(innerWidth*.35))),ny=Math.max(-1,Math.min(1,(e.clientY-(h.top+h.height*.55))/(innerHeight*.35)));
+    hr(nx*8);hx(nx*5);exf(nx*11);exb(nx*11);eyf(ny*8);eyb(ny*8);
+    if(!RM){const px=e.clientX/innerWidth*2-1;layers.forEach(o=>o.x(-px*o.d*26))}
+  },{passive:true});
+  if(!RM){
+    G.defaults({ease:'sine.inOut'});
+    G.to('#bob',{y:-8,duration:1.6,yoyo:true,repeat:-1});
+    G.to('#bob',{rotation:1.5,svgOrigin:'400 384',duration:2.3,yoyo:true,repeat:-1});
+    G.to('#clip',{rotation:-3,svgOrigin:'436 330',duration:1.9,yoyo:true,repeat:-1});
+    G.fromTo('#rip .r',{scale:.72,opacity:.6,svgOrigin:'400 388'},{scale:1.25,opacity:0,duration:3.2,ease:'power1.out',repeat:-1,stagger:1.6});
+    G.to('.fc1',{y:'+=12',duration:2.6,yoyo:true,repeat:-1});G.to('.fc2',{y:'-=12',duration:2.2,yoyo:true,repeat:-1});
+    const blink=()=>{G.to('#eyeF,#eyeB',{scaleY:.1,transformOrigin:'50% 50%',duration:.07,yoyo:true,repeat:1});G.delayedCall(2.2+Math.random()*3,blink)};G.delayedCall(1.5,blink);
+    if(ST){G.registerPlugin(ST);
+      layers.forEach(o=>G.to(o.l,{y:(1-o.d)*260,ease:'none',scrollTrigger:{trigger:'#top',start:'top top',end:'bottom top',scrub:.4}}));
+      G.to('.copy',{y:120,opacity:.2,ease:'none',scrollTrigger:{trigger:'#top',start:'top top',end:'bottom top',scrub:.4}});
+      const tr=$('#trail'),L=tr.getTotalLength();G.fromTo(tr,{strokeDashoffset:L,strokeDasharray:`2 16`},{strokeDashoffset:0,ease:'none',scrollTrigger:{trigger:'#how',start:'top 85%',end:'center center',scrub:.5}});
+    }
+  }
+}
+}
+</script>
+</body>
+</html>

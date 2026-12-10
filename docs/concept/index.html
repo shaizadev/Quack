@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quack product concept</title>
+<meta name="claude:search" content="Product concept for Quack, a QA overlay that turns a CSV or XLSX test-case sheet into a small form floating over the app under test, with enum and checklist fields and Playwright runs per row. Includes an animated 2D duck mascot in a cute chibi style with round glasses, a working overlay demo, project and repo setup flow, architecture for a Rust core with Rust and Swift shells, integrations, a dedicated team and a plan for how build tasks are routed to Claude models.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  occasion-leaning product concept: playful mascot, serious engineering underneath
+   IDEA   a rubber duck on a test pond: the duck you explain bugs to, now holding the checklist
+   PICTURE a 3D rubber duck in a headset with a clipboard, bobbing on the pond among floating test rows
+   COLOUR pond blue ground for the hero, duck yellow lead, bill orange accent, white page below
+   TYPE   Fredoka for display, Nunito Sans for text, JetBrains Mono for code and logs
+   LAYOUT title across the top of the pond, duck scene full width beneath; phone stacks title, duck, links */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b141c);--ink:light-dark(#13202b,#edf3f7);--mut:light-dark(#4b5b68,#9db0bf);--pond:light-dark(#d6edfb,#0d2236);--water:light-dark(#a8d5f3,#1a5a86);--hink:light-dark(#2e211d,#eef5fb);--hmut:light-dark(#4f413b,#c3d6e6);--htitle:light-dark(#3a2622,#ffd23f);--duck:#ffcc1a;--bill:#ff6a14;--line:light-dark(#d9e2ea,#22323f);--panel:light-dark(#f3f7fb,#111d28);--soft:light-dark(#fff3bf,#2a2410);--pass:light-dark(#178a4a,#3fcf7f);--fail:light-dark(#d23a22,#ff7a62);--blk:light-dark(#7a5bc4,#b49bff);--skip:light-dark(#8696a3,#6b7c89)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;line-height:1.05;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h2{font-size:clamp(30px,4vw,44px);font-weight:600}
+h3{font-size:21px;font-weight:600}
+p{margin:0}
+a{color:inherit}
+code,pre,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:14px}
+code{overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin-inline:auto}
+.lead{font-size:17px;max-width:66ch;color:var(--mut);margin-top:12px}
+nav{position:sticky;top:0;z-index:20;background:var(--pond);color:var(--hink);border-bottom:1px solid color-mix(in srgb,var(--hink) 14%,transparent)}
+nav .wrap{display:flex;align-items:center;gap:20px;padding:10px max(5vw,16px)}
+.logo{display:flex;align-items:center;gap:8px;font:600 22px Fredoka,sans-serif;text-decoration:none;flex:none}
+.links{display:flex;gap:4px;white-space:nowrap;scrollbar-width:none}
+.links a{flex:none;text-decoration:none;padding:10px 12px;border-radius:10px;font-weight:600;font-size:15px}
+.links a:hover,.links a:focus-visible{background:color-mix(in srgb,var(--hink) 10%,transparent);outline:none}
+.hero{background:var(--pond);color:var(--hink);padding-bottom:0}
+.htop{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:end}
+.hero h1{font-size:clamp(64px,10vw,124px);font-weight:700;color:var(--htitle)}
+.hero .lead{color:var(--hmut);font-size:19px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:0;font-size:15px;color:var(--hmut)}
+.facts dt{font-weight:800;color:var(--hink)}
+.facts dd{margin:0}
+.fig{position:relative;min-height:340px}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+#duckfig{height:clamp(320px,44vw,500px);margin-top:8px;cursor:pointer}
+#duck{overflow:visible}
+#duck .ct{font:600 22px Fredoka,sans-serif;fill:#3a2622}
+.bubble{position:absolute;left:50%;top:2%;transform:translate(-10%,0) scale(.6);opacity:0;background:#fffdf6;color:#3a2622;border:3px solid #3a2622;font:600 17px Fredoka,sans-serif;padding:10px 16px;border-radius:18px;transition:.25s;pointer-events:none;white-space:nowrap}
+.bubble.on{opacity:1;transform:translate(-10%,0) scale(1)}
+.hint{position:absolute;left:max(5vw,16px);bottom:14px;font-size:14px;color:var(--hink)}
+/* overlay demo */
+.stage{position:relative;margin-top:28px;border-radius:18px;background:var(--panel);border:1px solid var(--line);padding:18px;min-height:600px}
+.win{background:var(--bg);border:1px solid var(--line);border-radius:12px;overflow:hidden;max-width:640px}
+.bar{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+.bar i{width:11px;height:11px;border-radius:50%;background:var(--line)}
+.bar span{margin-left:10px}
+.shop{padding:22px;display:grid;gap:10px}
+.shop .it{display:flex;justify-content:space-between;gap:12px;border-bottom:1px dashed var(--line);padding-bottom:8px}
+.shop .tot{font-weight:800;font-size:19px}
+.shop button{justify-self:start}
+.fake{display:grid;gap:8px;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr)}
+.fake div{height:44px;border:1px solid var(--line);border-radius:8px;padding:11px;color:var(--mut);font-size:14px}
+.ov{position:absolute;top:34px;right:18px;width:min(430px,48%);background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border:2px solid var(--duck);border-radius:16px;padding:16px;display:grid;gap:12px;box-shadow:0 12px 30px rgb(0 0 0/.18)}
+.ovh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.ovh b{font:600 17px Fredoka,sans-serif}
+.ovh small{color:var(--mut);font-size:13px}
+.strip{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+.strip button{height:26px;border-radius:6px;border:1px solid var(--line);background:var(--panel);font:600 12px "Nunito Sans",sans-serif;color:var(--ink);cursor:pointer;padding:0}
+.strip button.cur{outline:2px solid var(--ink);outline-offset:1px}
+.st-Pass{background:var(--pass)!important;color:#fff!important;border-color:transparent!important}
+.st-Fail{background:var(--fail)!important;color:#fff!important;border-color:transparent!important}
+.st-Blocked{background:var(--blk)!important;color:#fff!important;border-color:transparent!important}
+.st-Skip{background:var(--skip)!important;color:#fff!important;border-color:transparent!important}
+.sc{font-weight:800;font-size:17px}
+.ex{font-size:15px;color:var(--mut)}
+.fl{display:grid;gap:6px}
+.fl>label,.fl>span{font-size:13px;font-weight:800}
+.fl small{font-weight:600;color:var(--mut)}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+.seg button,.btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 15px "Nunito Sans",sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn.pri{background:var(--duck);color:#13202b;border-color:#e0ad00}
+.btn:focus-visible,.seg button:focus-visible,.strip button:focus-visible,select:focus-visible,textarea:focus-visible,.cks input:focus-visible{outline:3px solid var(--bill);outline-offset:2px}
+select,textarea{font:16px "Nunito Sans",sans-serif;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:44px;resize:vertical}
+.cks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+.cks label{display:flex;gap:8px;align-items:center;min-height:32px;font-size:15px;cursor:pointer}
+.cks input{width:18px;height:18px;accent-color:var(--pass)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.log{background:#0f1a23;color:#cfe3f1;border-radius:10px;padding:10px 12px;font-size:12.5px;min-height:86px;max-height:130px;margin:0;white-space:pre-wrap}
+.log .g{color:#5fe39a}.log .r{color:#ff8a75}.log .y{color:#ffd54a}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+.chip{font-size:13px;padding:4px 10px;border-radius:99px;background:var(--soft);white-space:nowrap}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+/* setup */
+.model{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:26px}
+.mst{background:var(--bg);border:2px solid var(--ink);border-radius:16px;padding:14px;display:grid;gap:6px;align-content:start;position:relative}
+.mst:not(:last-child)::after{content:"";position:absolute;right:-11px;top:30px;width:12px;height:4px;background:var(--bill)}
+.mst b{font:600 17px Fredoka,sans-serif}
+.mst p{font-size:14px;color:var(--mut)}
+.where{justify-self:start;font-size:12.5px;font-weight:800;border-radius:99px;padding:2px 9px;color:#13202b}
+.where.repo{background:#ffd43b}.where.local{background:#cdeafd}
+.scrs{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 2px 14px;margin-top:10px}
+.scr{flex:0 0 min(300px,82vw);scroll-snap-align:start;background:#fff4d2;color:#2e211d;border:3px solid #3a2622;border-radius:22px;box-shadow:4px 4px 0 #3a2622;padding:14px;display:grid;gap:8px;align-content:start;min-height:330px}
+.sh{display:flex;gap:10px;align-items:center}.sh img{width:46px;height:46px}.sh small{display:block;font-size:12.5px;font-weight:700;color:#6a5a52}.sh b{font:600 19px Fredoka,sans-serif}
+.sq{font-size:14px;font-weight:700}
+.opt{border:2px solid #3a2622;border-radius:11px;background:#fff;padding:8px 10px;display:grid;font-size:14px}.opt small{color:#6a5a52;font-size:12.5px}.opt.on{background:#ffd43b}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:14px;border-bottom:1.5px dashed #e3d4c4;padding-bottom:4px}.kv span{color:#6a5a52}.kv b{overflow-wrap:anywhere;text-align:right}
+.col{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.k{font-style:normal;font-size:12.5px;font-weight:800;border:2px solid #3a2622;border-radius:99px;padding:1px 9px;background:#fff}.k.id{background:#3a2622;color:#fff}.k.ch{background:#cdeafd}.k.ck{background:#ffd43b}.k.tx{background:#ffe1dc}
+.why{font-size:13px;color:#6a5a52}
+.bar{height:10px;border:2px solid #3a2622;border-radius:99px;background:#fff;overflow:hidden}.bar i{display:block;height:100%;background:#247a4b}
+.mini{margin:0;background:#1d1714;color:#f3e7d8;border-radius:10px;padding:10px;font-size:12px;white-space:pre-wrap}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;margin-top:32px;align-items:start}
+.codeh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-weight:800}
+.toml{margin:0;background:#1d1714;color:#f3e7d8;border-radius:14px;padding:14px;font-size:13px;line-height:1.55;max-height:560px;overflow:auto}
+@media(max-width:1000px){.model{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.mst::after{display:none}}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.model{grid-template-columns:minmax(0,1fr)}}
+/* features */
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px 28px;margin-top:28px}
+.feat article{border-top:2px solid var(--ink);padding-top:14px;display:grid;gap:6px;align-content:start}
+.feat p{color:var(--mut);font-size:15.5px}
+.tag{justify-self:start;font-size:13px;font-weight:800;padding:2px 9px;border-radius:99px;background:var(--soft)}
+/* architecture */
+.arch{background:var(--panel)}
+.route{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:28px;position:relative}
+.stn{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:6px;align-content:start;position:relative}
+.stn:not(:last-child)::after{content:"";position:absolute;right:-11px;top:26px;width:12px;height:4px;background:var(--bill)}
+.stn b{font:600 18px Fredoka,sans-serif}
+.stn p{font-size:14px;color:var(--mut)}
+.stn code{font-size:12.5px;color:var(--ink)}
+.core{margin-top:10px;background:var(--duck);color:#13202b;border-radius:14px;padding:12px 16px;font-weight:800;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.lane{border:2px solid var(--ink);border-radius:14px;padding:14px;display:grid;gap:6px;align-content:start;background:var(--bg)}
+.lane p,.lane li{font-size:14.5px;color:var(--mut)}
+.lane ul{margin:0;padding-left:18px}
+.warn{margin-top:18px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.warn div{font-size:15px}
+.warn b{display:block;margin-bottom:2px}
+/* tables */
+table{border-collapse:collapse;width:100%;margin-top:24px;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:800}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ph{white-space:nowrap;font-weight:800}
+/* team */
+.team{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:28px}
+.mem{border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:8px;align-content:start;background:var(--bg)}
+.mem h3{font-size:19px}
+.mem p{font-size:15px;color:var(--mut)}
+.mods{display:flex;flex-wrap:wrap;gap:6px}
+.m{font-size:13px;font-weight:800;padding:3px 10px;border-radius:99px;white-space:nowrap;color:#13202b}
+/* routing */
+.rules{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px}
+.rub{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:24px}
+.rub div{border-top:2px solid var(--ink);padding-top:10px;font-size:15px;color:var(--mut)}
+.rub b{display:block;color:var(--ink);font:600 19px Fredoka,sans-serif}
+.scale{display:grid;grid-template-columns:3fr 3fr 3fr 4fr;margin-top:18px;border-radius:12px;overflow:hidden}
+.scale span{padding:10px 12px;font-weight:800;font-size:14px;display:flex;justify-content:space-between;gap:8px;white-space:nowrap}
+.m-Fable{background:#ff6a14;color:#fff}.m-Opus{background:#ffcc1a;color:#13202b}.m-Sonnet{background:#9fd3ff;color:#13202b}.m-Haiku{background:#d7e3ea;color:#13202b}
+/* roadmap */
+.road{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin-top:28px;border-radius:18px;overflow:hidden}
+.road div{padding:20px;display:grid;gap:8px;align-content:start}
+.road div:nth-child(1){background:var(--soft)}
+.road div:nth-child(2){background:color-mix(in srgb,var(--duck) 55%,var(--bg))}
+.road div:nth-child(3){background:var(--duck);color:#13202b}
+.road ul{margin:0;padding-left:18px;font-size:15px}
+.road small{font-weight:800}
+footer{background:var(--pond);color:var(--hmut);font-size:15px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:1000px){.route{grid-template-columns:repeat(3,minmax(0,1fr))}.stn:nth-child(3)::after{display:none}.feat,.team{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.ov{position:static;width:auto;margin-top:14px}.stage{min-height:0}.win{max-width:none}.rt{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.rub{grid-template-columns:repeat(2,minmax(0,1fr))}.scale{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.htop,.lanes,.warn,.road{grid-template-columns:minmax(0,1fr)}.logo span{display:none}}
+@media(max-width:600px){#duckfig{height:270px;min-height:0}.route,.feat,.team{grid-template-columns:minmax(0,1fr)}.stn::after{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);font-weight:800;color:var(--mut);flex:none}.fake{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<nav><div class="wrap">
+  <a class="logo" href="#top"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="17" r="13" fill="#FFD43B" stroke="#3a2622" stroke-width="2.4"/><circle cx="11" cy="16" r="4.5" fill="none" stroke="#3a2622" stroke-width="2"/><circle cx="21" cy="16" r="4.5" fill="none" stroke="#3a2622" stroke-width="2"/><ellipse cx="16" cy="22.5" rx="4" ry="2.4" fill="#FF8A1F" stroke="#3a2622" stroke-width="1.6"/></svg><span>Quack</span></a>
+  <div class="links scroll"><a href="#overlay">Overlay</a><a href="#setup">Projects and setup</a><a href="#features">Features</a><a href="#architecture">Architecture</a><a href="#integrations">Integrations</a><a href="#team">Build crew</a><a href="#routing">Task routing</a><a href="#roadmap">Roadmap</a></div>
+</div></nav>
+
+<header class="hero band" id="top">
+  <div class="wrap htop">
+    <div>
+      <h1>Quack</h1>
+      <p class="lead">Your test cases live in a spreadsheet. Quack floats them over the app you are testing as a small form, one row at a time, and lets Playwright fill in the rows it can run.</p>
+    </div>
+    <dl class="facts">
+      <dt>Imports</dt><dd>CSV, XLSX, XLS, ODS, Google Sheets later</dd>
+      <dt>Windows, Linux</dt><dd>Rust shell over a shared Rust core</dd>
+      <dt>macOS</dt><dd>Swift shell, same core through UniFFI</dd>
+      <dt>Automation</dt><dd>Playwright per row, results write back</dd>
+      <dt>Stage</dt><dd>Concept, December 2026</dd>
+    </dl>
+  </div>
+  <div class="fig" id="duckfig">
+    <svg id="duck" viewBox="0 0 800 460" preserveAspectRatio="xMidYMax meet" role="img" aria-label="Quack, a round cream duck in glasses and a bow tie, holding a test checklist on a pond">
+      <defs>
+        <clipPath id="cHead"><circle cx="400" cy="172" r="108"/></clipPath>
+        <clipPath id="cBody"><path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z"/></clipPath>
+        <g id="card"><rect width="156" height="88" rx="20" fill="#fffdf6" stroke="#3a2622" stroke-width="5"/><rect x="18" y="56" width="98" height="9" rx="4.5" fill="#eadfd6"/><rect x="18" y="70" width="64" height="7" rx="3.5" fill="#f2ebe4"/></g>
+      </defs>
+      <g class="far">
+        <g id="c1" transform="translate(110 64) rotate(-5)"><use href="#card"/><text x="18" y="38" class="ct">TC-101</text><rect x="98" y="18" width="44" height="26" rx="13" fill="#5cc28a" stroke="#3a2622" stroke-width="4"/><path d="M110 31l6 6 11-12" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g>
+        <g id="c2" transform="translate(560 40) rotate(4)"><use href="#card"/><text x="18" y="38" class="ct">TC-104</text><rect x="98" y="18" width="44" height="26" rx="13" fill="#f2796a" stroke="#3a2622" stroke-width="4"/><path d="M113 25l14 12M127 25l-14 12" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+        <g id="c3" transform="translate(140 236) scale(.8) rotate(3)"><use href="#card"/><text x="18" y="38" class="ct">TC-108</text><rect x="98" y="18" width="44" height="26" rx="13" fill="#b7aaa1" stroke="#3a2622" stroke-width="4"/><path d="M110 31h22" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+        <path id="s1" d="M560 190c4 0 6-8 7-14 1 6 3 14 7 14-4 0-6 8-7 14-1-6-3-14-7-14z" fill="#ffd23f" stroke="#3a2622" stroke-width="3" stroke-linejoin="round"/>
+        <path id="s2" d="M262 136c3 0 5-6 6-11 1 5 3 11 6 11-3 0-5 6-6 11-1-5-3-11-6-11z" fill="#ffb3c1" stroke="#3a2622" stroke-width="3" stroke-linejoin="round"/>
+        <g id="s3"><ellipse cx="660" cy="228" rx="22" ry="26" fill="#ffc6d0" stroke="#3a2622" stroke-width="4"/><circle cx="653" cy="226" r="2.6" fill="#3a2622"/><circle cx="667" cy="226" r="2.6" fill="#3a2622"/></g>
+      </g>
+      <ellipse cx="400" cy="392" rx="190" ry="18" fill="#7fb8dc" opacity=".45"/>
+      <g id="rip" fill="none" stroke="#fff" stroke-width="4"><ellipse class="r" cx="400" cy="388" rx="200" ry="20"/><ellipse class="r" cx="400" cy="388" rx="200" ry="20"/></g>
+      <g id="bob" stroke="#3a2622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><g id="sq">
+        <path d="M490 300C522 282 548 300 536 326C528 342 504 340 494 328" fill="#FFD43B"/>
+        <g id="body">
+          <path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z" fill="#FFD43B"/>
+          <g clip-path="url(#cBody)" stroke="none"><ellipse cx="470" cy="330" rx="70" ry="110" fill="#F2B70F"/></g>
+          <path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z" fill="none"/>
+          <path id="wing" d="M304 280C276 292 274 334 300 348C312 352 320 340 318 326" fill="#FFD43B"/>
+          <g id="bow"><path d="M400 284L362 266C354 278 354 298 362 308Z" fill="#7d93d6"/><path d="M400 284L438 266C446 278 446 298 438 308Z" fill="#7d93d6"/><circle cx="400" cy="287" r="11" fill="#6a80c4"/><path d="M394 282a5 5 0 0 1 8-2" stroke="#fff" stroke-width="3" fill="none"/></g>
+        </g>
+        <g id="head">
+          <path d="M390 70C378 44 400 36 408 58C414 40 436 46 422 70" fill="#FFD43B"/>
+          <circle cx="400" cy="172" r="108" fill="#FFD43B"/>
+          <g clip-path="url(#cHead)" stroke="none"><circle cx="470" cy="210" r="96" fill="#F2B70F"/><circle cx="420" cy="188" r="104" fill="#FFD43B"/></g>
+          <circle cx="400" cy="172" r="108" fill="none"/>
+          <path d="M346 104l2 8M366 98l1 8" stroke-width="4"/>
+          <g stroke="none"><ellipse cx="328" cy="214" rx="17" ry="10" fill="#ff9fa8" opacity=".7"/><ellipse cx="472" cy="214" rx="17" ry="10" fill="#ff9fa8" opacity=".7"/></g>
+          <g id="eyeB" stroke="none"><ellipse cx="356" cy="182" rx="10" ry="12.5" fill="#3a2622"/><circle id="pB" cx="359" cy="177" r="3.8" fill="#fff"/></g>
+          
+          <path id="wink" d="M344 184q12-12 24 0" fill="none" opacity="0"/>
+          <g id="eyeF" stroke="none"><ellipse cx="444" cy="182" rx="10" ry="12.5" fill="#3a2622"/><circle id="pF" cx="447" cy="177" r="3.8" fill="#fff"/></g>
+          <g fill="none" stroke-width="7"><circle cx="354" cy="180" r="36"/><circle cx="446" cy="180" r="36"/><path d="M390 176q10-8 20 0M318 176L296 168M482 176L504 168"/></g>
+          <g fill="none" stroke="#fff" stroke-width="5" opacity=".85"><path d="M330 166a26 26 0 0 1 16-18"/><path d="M422 166a26 26 0 0 1 16-18"/></g>
+          <path id="billB" d="M382 222C390 240 410 240 418 222" fill="#DE6410"/>
+          <path d="M366 212C364 196 436 196 434 212C432 226 416 230 400 230C384 230 368 226 366 212Z" fill="#FF8A1F"/>
+          <path d="M378 206q10-4 20-2" stroke="#fff" stroke-width="4" fill="none" opacity=".8"/>
+          <g stroke="none" fill="#3a2622"><circle cx="392" cy="210" r="2.4"/><circle cx="408" cy="210" r="2.4"/></g>
+        </g>
+        <g id="clip" transform="translate(436 262) rotate(9)">
+          <rect width="112" height="136" rx="14" fill="#e58f6e"/>
+          <rect x="12" y="22" width="88" height="104" rx="8" fill="#fffdf6" stroke-width="4"/>
+          <rect x="34" y="-10" width="44" height="24" rx="8" fill="#c9bfb7" stroke-width="5"/>
+          <g stroke-width="4" fill="none">
+            <rect x="22" y="36" width="18" height="18" rx="5"/><rect x="22" y="64" width="18" height="18" rx="5"/><rect x="22" y="92" width="18" height="18" rx="5"/>
+            <path class="tk" d="M26 45l4 5 8-10" stroke="#3aa76d"/><path class="tk" d="M26 73l4 5 8-10" stroke="#3aa76d"/><path class="tk" d="M26 101l4 5 8-10" stroke="#3aa76d"/>
+          </g>
+          <g stroke="none" fill="#eadfd6"><rect x="48" y="41" width="40" height="8" rx="4"/><rect x="48" y="69" width="32" height="8" rx="4"/><rect x="48" y="97" width="36" height="8" rx="4"/></g>
+          <path d="M-8 74C-24 80 -22 104 -4 106C8 106 12 94 8 84" fill="#FFD43B"/>
+        </g>
+      </g></g>
+      <g id="waves">
+        <path d="M-900 384q25-12 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0V700H-900Z" fill="var(--water)"/>
+        <path d="M-900 384q25-12 50 0t50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0 50 0" fill="none" stroke="#fff" stroke-width="5" opacity=".85"/>
+        <g stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".5"><path d="M-300 420h60M-100 432h40M120 418h70M330 430h50M560 420h60M760 432h50M960 418h60M1160 428h40"/></g>
+      </g>
+    </svg>
+    <div class="bubble" id="bubble">Quack!</div>
+    <span class="hint">Click the duck. It watches your pointer.</span>
+  </div>
+</header>
+
+<section class="band" id="overlay"><div class="wrap">
+  <h2>Every row becomes a form that sits over the app</h2>
+  <p class="lead">Quack reads each column, decides what kind of field it is, and draws that field on a translucent panel pinned above the window under test. The tester never alt-tabs to a spreadsheet. Try it: pick a row, set a result, or run the row in Playwright.</p>
+  <div class="chips" id="chips"></div>
+  <div class="stage" id="stage" tabindex="-1">
+    <div class="win">
+      <div class="bar"><i></i><i></i><i></i><span>shop.example.test/checkout</span></div>
+      <div class="shop">
+        <h3>Checkout</h3>
+        <div class="it"><span>Trail socks, 2 pairs</span><span>$24.00</span></div>
+        <div class="it"><span>Water bottle, 750 ml</span><span>$32.00</span></div>
+        <div class="it"><span>Rain cap</span><span>$22.00</span></div>
+        <div class="it"><span>Tax</span><span>$6.20</span></div>
+        <div class="it tot"><span>Total</span><span>$84.20</span></div>
+        <div class="fake"><div>Card number</div><div>MM / YY</div><div>CVC</div></div>
+        <button class="btn pri" type="button">Place order</button>
+      </div>
+    </div>
+    <div class="ov" id="ov" aria-label="Quack overlay">
+      <div class="ovh"><b>checkout_regression.xlsx</b><small id="pos"></small></div>
+      <div class="strip" id="strip"></div>
+      <div><div class="sc" id="sc"></div><p class="ex" id="ex"></p></div>
+      <div class="fl"><span>Result <small>enum, keys 1 to 4</small></span><div class="seg" id="res"></div></div>
+      <div class="fl"><label for="brw">Browser <small>enum</small></label><select id="brw"></select></div>
+      <div class="fl"><span>Checks <small>checklist</small></span><div class="cks" id="cks"></div></div>
+      <div class="fl"><label for="nts">Notes <small>text</small></label><textarea id="nts" rows="1"></textarea></div>
+      <div class="acts"><button class="btn pri" id="run" type="button">Run row in Playwright</button><button class="btn" id="prev" type="button">Back (K)</button><button class="btn" id="next" type="button">Save and next (J)</button></div>
+      <pre class="log mono" id="log" aria-live="polite"></pre>
+    </div>
+  </div>
+  <p class="note">Sample sheet and a simulated Playwright run. Keys work while the demo has focus.</p>
+</div></section>
+
+<section class="band" id="setup" style="background:var(--panel)"><div class="wrap">
+  <h2>Set up once per repo, then every run knows what it is testing</h2>
+  <p class="lead">Opening a file is not enough for a team: there are several sheets, environments, a repo of Playwright tests and many testers. Quack organises them as projects. One small committed file describes the project; everything personal stays on your machine.</p>
+  <div class="model"><div class="mst"><span class="where local">on your machine</span><b>Workspace</b><p>You on this computer: name, projects, keys in the OS keychain.</p></div><div class="mst"><span class="where repo">in the repo</span><b>Project</b><p>One product under test, usually one git repo. .quack/project.toml.</p></div><div class="mst"><span class="where repo">in the repo</span><b>Suites · Environments · Automation</b><p>Sheets, where you test, and how Playwright runs.</p></div><div class="mst"><span class="where local">on your machine</span><b>Runs</b><p>One pass of one suite on one environment and build.</p></div><div class="mst"><span class="where local">on your machine</span><b>Rows</b><p>Results, checks, notes, evidence per test case.</p></div></div>
+  <h3 style="margin-top:36px">First-run setup, six screens</h3>
+  <div class="scrs" id="scrs" tabindex="0" aria-label="Setup screens"><div class="scr"><div class="sh"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2NCAyMiAyODAgMjcwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1YWNrIGZhY2UiPjx0aXRsZT5RdWFjayBmYWNlPC90aXRsZT48ZGVmcz48Y2xpcFBhdGggaWQ9ImNIZWFkIj48Y2lyY2xlIGN4PSI0MDAiIGN5PSIxNzIiIHI9IjEwOCIvPjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJjQm9keSI+PHBhdGggZD0iTTI5NiAzMDRDMjkyIDIzMiAzNDAgMjA2IDQwMCAyMDZDNDYwIDIwNiA1MDggMjMyIDUwNCAzMDRDNTAyIDM2MiA0NjIgMzk0IDQwMCAzOTRDMzM4IDM5NCAyOTggMzYyIDI5NiAzMDRaIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgc3Ryb2tlPSIjM0EyNjIyIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PGcgaWQ9ImhlYWQiPgogIDxwYXRoIGQ9Ik0zOTAgNzBDMzc4IDQ0IDQwMCAzNiA0MDggNThDNDE0IDQwIDQzNiA0NiA0MjIgNzAiIGZpbGw9IiNGRkQ0M0IiLz4KICA8Y2lyY2xlIGN4PSI0MDAiIGN5PSIxNzIiIHI9IjEwOCIgZmlsbD0iI0ZGRDQzQiIvPgogIDxnIGNsaXAtcGF0aD0idXJsKCNjSGVhZCkiIHN0cm9rZT0ibm9uZSI+PGNpcmNsZSBjeD0iNDcwIiBjeT0iMjEwIiByPSI5NiIgZmlsbD0iI0YyQjcwRiIvPjxjaXJjbGUgY3g9IjQyMCIgY3k9IjE4OCIgcj0iMTA0IiBmaWxsPSIjRkZENDNCIi8+PGVsbGlwc2UgY3g9IjM3MCIgY3k9IjEwMCIgcng9IjM0IiByeT0iMTYiIGZpbGw9IiNGRkYwQTAiIG9wYWNpdHk9Ii44Ii8+PC9nPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4IiBmaWxsPSJub25lIi8+CiAgPGcgc3Ryb2tlPSJub25lIj48ZWxsaXBzZSBjeD0iMzI4IiBjeT0iMjE0IiByeD0iMTciIHJ5PSIxMCIgZmlsbD0iI0ZGOEZBMCIgb3BhY2l0eT0iLjgiLz48ZWxsaXBzZSBjeD0iNDcyIiBjeT0iMjE0IiByeD0iMTciIHJ5PSIxMCIgZmlsbD0iI0ZGOEZBMCIgb3BhY2l0eT0iLjgiLz48L2c+CiAgPGcgc3Ryb2tlPSJub25lIj48ZWxsaXBzZSBjeD0iMzU2IiBjeT0iMTgyIiByeD0iMTAiIHJ5PSIxMi41IiBmaWxsPSIjM0EyNjIyIi8+PGNpcmNsZSBjeD0iMzU5IiBjeT0iMTc3IiByPSIzLjgiIGZpbGw9IiNmZmYiLz48ZWxsaXBzZSBjeD0iNDQ0IiBjeT0iMTgyIiByeD0iMTAiIHJ5PSIxMi41IiBmaWxsPSIjM0EyNjIyIi8+PGNpcmNsZSBjeD0iNDQ3IiBjeT0iMTc3IiByPSIzLjgiIGZpbGw9IiNmZmYiLz48L2c+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSI3Ij48Y2lyY2xlIGN4PSIzNTQiIGN5PSIxODAiIHI9IjM2Ii8+PGNpcmNsZSBjeD0iNDQ2IiBjeT0iMTgwIiByPSIzNiIvPjxwYXRoIGQ9Ik0zOTAgMTc2cTEwLTggMjAgME0zMTggMTc2TDI5NiAxNjhNNDgyIDE3Nkw1MDQgMTY4Ii8+PC9nPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI1IiBvcGFjaXR5PSIuOSI+PHBhdGggZD0iTTMzMCAxNjZhMjYgMjYgMCAwIDEgMTYtMTgiLz48cGF0aCBkPSJNNDIyIDE2NmEyNiAyNiAwIDAgMSAxNi0xOCIvPjwvZz4KICA8cGF0aCBkPSJNMzgyIDIyMkMzOTAgMjQwIDQxMCAyNDAgNDE4IDIyMiIgZmlsbD0iI0RFNjQxMCIvPgogIDxwYXRoIGQ9Ik0zNjYgMjEyQzM2NCAxOTYgNDM2IDE5NiA0MzQgMjEyQzQzMiAyMjYgNDE2IDIzMCA0MDAgMjMwQzM4NCAyMzAgMzY4IDIyNiAzNjYgMjEyWiIgZmlsbD0iI0ZGOEExRiIvPgogIDxwYXRoIGQ9Ik0zNzggMjA2cTEwLTQgMjAtMiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii43NSIvPgogIDxnIHN0cm9rZT0ibm9uZSIgZmlsbD0iIzNBMjYyMiI+PGNpcmNsZSBjeD0iMzkyIiBjeT0iMjEwIiByPSIyLjQiLz48Y2lyY2xlIGN4PSI0MDgiIGN5PSIyMTAiIHI9IjIuNCIvPjwvZz4KICAKPC9nPjwvZz48L3N2Zz4K" alt=""><div><small>Step 1 of 6</small><b>Welcome</b></div></div><p class="sq">How do you want to start?</p><div class="opt on"><b>Set up a project from a repo</b><small>Recommended. Shared with your team.</small></div><div class="opt"><b>Just open a sheet</b><small>Quick sheet mode, nothing to set up.</small></div><div class="opt"><b>Open an existing project</b></div></div><div class="scr"><div class="sh"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2NCAyMiAyODAgMjcwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1YWNrIHRoaW5raW5nLCB0ZXN0cyBydW5uaW5nIj48dGl0bGU+UXVhY2sgdGhpbmtpbmcsIHRlc3RzIHJ1bm5pbmc8L3RpdGxlPjxkZWZzPjxjbGlwUGF0aCBpZD0iY0hlYWQiPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4Ii8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImNCb2R5Ij48cGF0aCBkPSJNMjk2IDMwNEMyOTIgMjMyIDM0MCAyMDYgNDAwIDIwNkM0NjAgMjA2IDUwOCAyMzIgNTA0IDMwNEM1MDIgMzYyIDQ2MiAzOTQgNDAwIDM5NEMzMzggMzk0IDI5OCAzNjIgMjk2IDMwNFoiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBzdHJva2U9IiMzQTI2MjIiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48ZyBpZD0iaGVhZCI+CiAgPHBhdGggZD0iTTM5MCA3MEMzNzggNDQgNDAwIDM2IDQwOCA1OEM0MTQgNDAgNDM2IDQ2IDQyMiA3MCIgZmlsbD0iI0ZGRDQzQiIvPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4IiBmaWxsPSIjRkZENDNCIi8+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NIZWFkKSIgc3Ryb2tlPSJub25lIj48Y2lyY2xlIGN4PSI0NzAiIGN5PSIyMTAiIHI9Ijk2IiBmaWxsPSIjRjJCNzBGIi8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iMTg4IiByPSIxMDQiIGZpbGw9IiNGRkQ0M0IiLz48ZWxsaXBzZSBjeD0iMzcwIiBjeT0iMTAwIiByeD0iMzQiIHJ5PSIxNiIgZmlsbD0iI0ZGRjBBMCIgb3BhY2l0eT0iLjgiLz48L2c+CiAgPGNpcmNsZSBjeD0iNDAwIiBjeT0iMTcyIiByPSIxMDgiIGZpbGw9Im5vbmUiLz4KICA8ZyBzdHJva2U9Im5vbmUiPjxlbGxpcHNlIGN4PSIzMjgiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjxlbGxpcHNlIGN4PSI0NzIiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjwvZz4KICA8ZyBzdHJva2U9Im5vbmUiPjxlbGxpcHNlIGN4PSIzNjIiIGN5PSIxNzYiIHJ4PSIxMCIgcnk9IjEyLjUiIGZpbGw9IiMzQTI2MjIiLz48Y2lyY2xlIGN4PSIzNjUiIGN5PSIxNzEiIHI9IjMuOCIgZmlsbD0iI2ZmZiIvPjxlbGxpcHNlIGN4PSI0NTAiIGN5PSIxNzYiIHJ4PSIxMCIgcnk9IjEyLjUiIGZpbGw9IiMzQTI2MjIiLz48Y2lyY2xlIGN4PSI0NTMiIGN5PSIxNzEiIHI9IjMuOCIgZmlsbD0iI2ZmZiIvPjwvZz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjciPjxjaXJjbGUgY3g9IjM1NCIgY3k9IjE4MCIgcj0iMzYiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSIxODAiIHI9IjM2Ii8+PHBhdGggZD0iTTM5MCAxNzZxMTAtOCAyMCAwTTMxOCAxNzZMMjk2IDE2OE00ODIgMTc2TDUwNCAxNjgiLz48L2c+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIG9wYWNpdHk9Ii45Ij48cGF0aCBkPSJNMzMwIDE2NmEyNiAyNiAwIDAgMSAxNi0xOCIvPjxwYXRoIGQ9Ik00MjIgMTY2YTI2IDI2IDAgMCAxIDE2LTE4Ii8+PC9nPgogIDxwYXRoIGQ9Ik0zODIgMjIyQzM5MCAyNDAgNDEwIDI0MCA0MTggMjIyIiBmaWxsPSIjREU2NDEwIi8+CiAgPHBhdGggZD0iTTM2NiAyMTJDMzY0IDE5NiA0MzYgMTk2IDQzNCAyMTJDNDMyIDIyNiA0MTYgMjMwIDQwMCAyMzBDMzg0IDIzMCAzNjggMjI2IDM2NiAyMTJaIiBmaWxsPSIjRkY4QTFGIi8+CiAgPHBhdGggZD0iTTM3OCAyMDZxMTAtNCAyMC0yIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNCIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjc1Ii8+CiAgPGcgc3Ryb2tlPSJub25lIiBmaWxsPSIjM0EyNjIyIj48Y2lyY2xlIGN4PSIzOTIiIGN5PSIyMTAiIHI9IjIuNCIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjIxMCIgcj0iMi40Ii8+PC9nPgogIDxnIGZpbGw9IiNGRkZERjYiIHN0cm9rZS13aWR0aD0iNCI+PGNpcmNsZSBjeD0iNDk4IiBjeT0iODYiIHI9IjgiLz48Y2lyY2xlIGN4PSI1MTQiIGN5PSI2MiIgcj0iMTIiLz48L2c+CjwvZz48L2c+PC9zdmc+Cg==" alt=""><div><small>Step 2 of 6</small><b>Pick the repo</b></div></div><p class="sq">Found in ~/dev/pond-supply-web</p><div class="kv"><span>Git remote</span><b>github.com/pond/supply-web</b></div><div class="kv"><span>Playwright</span><b>playwright.config.ts</b></div><div class="kv"><span>Sheets found</span><b>3</b></div><div class="opt on"><b>qa/checkout_regression.xlsx</b></div><div class="opt on"><b>qa/login.csv</b></div><div class="opt"><b>docs/old_cases.xlsx</b></div></div><div class="scr"><div class="sh"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2NCAyMiAyODAgMjcwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1YWNrIGZhY2UiPjx0aXRsZT5RdWFjayBmYWNlPC90aXRsZT48ZGVmcz48Y2xpcFBhdGggaWQ9ImNIZWFkIj48Y2lyY2xlIGN4PSI0MDAiIGN5PSIxNzIiIHI9IjEwOCIvPjwvY2xpcFBhdGg+PGNsaXBQYXRoIGlkPSJjQm9keSI+PHBhdGggZD0iTTI5NiAzMDRDMjkyIDIzMiAzNDAgMjA2IDQwMCAyMDZDNDYwIDIwNiA1MDggMjMyIDUwNCAzMDRDNTAyIDM2MiA0NjIgMzk0IDQwMCAzOTRDMzM4IDM5NCAyOTggMzYyIDI5NiAzMDRaIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgc3Ryb2tlPSIjM0EyNjIyIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lam9pbj0icm91bmQiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCI+PGcgaWQ9ImhlYWQiPgogIDxwYXRoIGQ9Ik0zOTAgNzBDMzc4IDQ0IDQwMCAzNiA0MDggNThDNDE0IDQwIDQzNiA0NiA0MjIgNzAiIGZpbGw9IiNGRkQ0M0IiLz4KICA8Y2lyY2xlIGN4PSI0MDAiIGN5PSIxNzIiIHI9IjEwOCIgZmlsbD0iI0ZGRDQzQiIvPgogIDxnIGNsaXAtcGF0aD0idXJsKCNjSGVhZCkiIHN0cm9rZT0ibm9uZSI+PGNpcmNsZSBjeD0iNDcwIiBjeT0iMjEwIiByPSI5NiIgZmlsbD0iI0YyQjcwRiIvPjxjaXJjbGUgY3g9IjQyMCIgY3k9IjE4OCIgcj0iMTA0IiBmaWxsPSIjRkZENDNCIi8+PGVsbGlwc2UgY3g9IjM3MCIgY3k9IjEwMCIgcng9IjM0IiByeT0iMTYiIGZpbGw9IiNGRkYwQTAiIG9wYWNpdHk9Ii44Ii8+PC9nPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4IiBmaWxsPSJub25lIi8+CiAgPGcgc3Ryb2tlPSJub25lIj48ZWxsaXBzZSBjeD0iMzI4IiBjeT0iMjE0IiByeD0iMTciIHJ5PSIxMCIgZmlsbD0iI0ZGOEZBMCIgb3BhY2l0eT0iLjgiLz48ZWxsaXBzZSBjeD0iNDcyIiBjeT0iMjE0IiByeD0iMTciIHJ5PSIxMCIgZmlsbD0iI0ZGOEZBMCIgb3BhY2l0eT0iLjgiLz48L2c+CiAgPGcgc3Ryb2tlPSJub25lIj48ZWxsaXBzZSBjeD0iMzU2IiBjeT0iMTgyIiByeD0iMTAiIHJ5PSIxMi41IiBmaWxsPSIjM0EyNjIyIi8+PGNpcmNsZSBjeD0iMzU5IiBjeT0iMTc3IiByPSIzLjgiIGZpbGw9IiNmZmYiLz48ZWxsaXBzZSBjeD0iNDQ0IiBjeT0iMTgyIiByeD0iMTAiIHJ5PSIxMi41IiBmaWxsPSIjM0EyNjIyIi8+PGNpcmNsZSBjeD0iNDQ3IiBjeT0iMTc3IiByPSIzLjgiIGZpbGw9IiNmZmYiLz48L2c+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlLXdpZHRoPSI3Ij48Y2lyY2xlIGN4PSIzNTQiIGN5PSIxODAiIHI9IjM2Ii8+PGNpcmNsZSBjeD0iNDQ2IiBjeT0iMTgwIiByPSIzNiIvPjxwYXRoIGQ9Ik0zOTAgMTc2cTEwLTggMjAgME0zMTggMTc2TDI5NiAxNjhNNDgyIDE3Nkw1MDQgMTY4Ii8+PC9nPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI1IiBvcGFjaXR5PSIuOSI+PHBhdGggZD0iTTMzMCAxNjZhMjYgMjYgMCAwIDEgMTYtMTgiLz48cGF0aCBkPSJNNDIyIDE2NmEyNiAyNiAwIDAgMSAxNi0xOCIvPjwvZz4KICA8cGF0aCBkPSJNMzgyIDIyMkMzOTAgMjQwIDQxMCAyNDAgNDE4IDIyMiIgZmlsbD0iI0RFNjQxMCIvPgogIDxwYXRoIGQ9Ik0zNjYgMjEyQzM2NCAxOTYgNDM2IDE5NiA0MzQgMjEyQzQzMiAyMjYgNDE2IDIzMCA0MDAgMjMwQzM4NCAyMzAgMzY4IDIyNiAzNjYgMjEyWiIgZmlsbD0iI0ZGOEExRiIvPgogIDxwYXRoIGQ9Ik0zNzggMjA2cTEwLTQgMjAtMiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjQiIGZpbGw9Im5vbmUiIG9wYWNpdHk9Ii43NSIvPgogIDxnIHN0cm9rZT0ibm9uZSIgZmlsbD0iIzNBMjYyMiI+PGNpcmNsZSBjeD0iMzkyIiBjeT0iMjEwIiByPSIyLjQiLz48Y2lyY2xlIGN4PSI0MDgiIGN5PSIyMTAiIHI9IjIuNCIvPjwvZz4KICAKPC9nPjwvZz48L3N2Zz4K" alt=""><div><small>Step 3 of 6</small><b>Columns</b></div></div><p class="sq">checkout_regression.xlsx, Regression</p><div class="col"><span>ID</span><i class="k id">ID</i></div><div class="col"><span>Scenario</span><i class="k">info</i></div><div class="col"><span>Browser</span><i class="k ch">choice</i></div><div class="col"><span>Result</span><i class="k ch">choice</i></div><div class="col"><span>Checks</span><i class="k ck">checklist</i></div><div class="col"><span>Notes</span><i class="k tx">text</i></div><p class="why">Results follow the ID, so you can re-sort the sheet safely.</p></div><div class="scr"><div class="sh"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2NCAyMiAyODAgMjcwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1YWNrIHRoaW5raW5nLCB0ZXN0cyBydW5uaW5nIj48dGl0bGU+UXVhY2sgdGhpbmtpbmcsIHRlc3RzIHJ1bm5pbmc8L3RpdGxlPjxkZWZzPjxjbGlwUGF0aCBpZD0iY0hlYWQiPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4Ii8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImNCb2R5Ij48cGF0aCBkPSJNMjk2IDMwNEMyOTIgMjMyIDM0MCAyMDYgNDAwIDIwNkM0NjAgMjA2IDUwOCAyMzIgNTA0IDMwNEM1MDIgMzYyIDQ2MiAzOTQgNDAwIDM5NEMzMzggMzk0IDI5OCAzNjIgMjk2IDMwNFoiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBzdHJva2U9IiMzQTI2MjIiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48ZyBpZD0iaGVhZCI+CiAgPHBhdGggZD0iTTM5MCA3MEMzNzggNDQgNDAwIDM2IDQwOCA1OEM0MTQgNDAgNDM2IDQ2IDQyMiA3MCIgZmlsbD0iI0ZGRDQzQiIvPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4IiBmaWxsPSIjRkZENDNCIi8+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NIZWFkKSIgc3Ryb2tlPSJub25lIj48Y2lyY2xlIGN4PSI0NzAiIGN5PSIyMTAiIHI9Ijk2IiBmaWxsPSIjRjJCNzBGIi8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iMTg4IiByPSIxMDQiIGZpbGw9IiNGRkQ0M0IiLz48ZWxsaXBzZSBjeD0iMzcwIiBjeT0iMTAwIiByeD0iMzQiIHJ5PSIxNiIgZmlsbD0iI0ZGRjBBMCIgb3BhY2l0eT0iLjgiLz48L2c+CiAgPGNpcmNsZSBjeD0iNDAwIiBjeT0iMTcyIiByPSIxMDgiIGZpbGw9Im5vbmUiLz4KICA8ZyBzdHJva2U9Im5vbmUiPjxlbGxpcHNlIGN4PSIzMjgiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjxlbGxpcHNlIGN4PSI0NzIiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjwvZz4KICA8ZyBzdHJva2U9Im5vbmUiPjxlbGxpcHNlIGN4PSIzNjIiIGN5PSIxNzYiIHJ4PSIxMCIgcnk9IjEyLjUiIGZpbGw9IiMzQTI2MjIiLz48Y2lyY2xlIGN4PSIzNjUiIGN5PSIxNzEiIHI9IjMuOCIgZmlsbD0iI2ZmZiIvPjxlbGxpcHNlIGN4PSI0NTAiIGN5PSIxNzYiIHJ4PSIxMCIgcnk9IjEyLjUiIGZpbGw9IiMzQTI2MjIiLz48Y2lyY2xlIGN4PSI0NTMiIGN5PSIxNzEiIHI9IjMuOCIgZmlsbD0iI2ZmZiIvPjwvZz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2Utd2lkdGg9IjciPjxjaXJjbGUgY3g9IjM1NCIgY3k9IjE4MCIgcj0iMzYiLz48Y2lyY2xlIGN4PSI0NDYiIGN5PSIxODAiIHI9IjM2Ii8+PHBhdGggZD0iTTM5MCAxNzZxMTAtOCAyMCAwTTMxOCAxNzZMMjk2IDE2OE00ODIgMTc2TDUwNCAxNjgiLz48L2c+CiAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiIG9wYWNpdHk9Ii45Ij48cGF0aCBkPSJNMzMwIDE2NmEyNiAyNiAwIDAgMSAxNi0xOCIvPjxwYXRoIGQ9Ik00MjIgMTY2YTI2IDI2IDAgMCAxIDE2LTE4Ii8+PC9nPgogIDxwYXRoIGQ9Ik0zODIgMjIyQzM5MCAyNDAgNDEwIDI0MCA0MTggMjIyIiBmaWxsPSIjREU2NDEwIi8+CiAgPHBhdGggZD0iTTM2NiAyMTJDMzY0IDE5NiA0MzYgMTk2IDQzNCAyMTJDNDMyIDIyNiA0MTYgMjMwIDQwMCAyMzBDMzg0IDIzMCAzNjggMjI2IDM2NiAyMTJaIiBmaWxsPSIjRkY4QTFGIi8+CiAgPHBhdGggZD0iTTM3OCAyMDZxMTAtNCAyMC0yIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNCIgZmlsbD0ibm9uZSIgb3BhY2l0eT0iLjc1Ii8+CiAgPGcgc3Ryb2tlPSJub25lIiBmaWxsPSIjM0EyNjIyIj48Y2lyY2xlIGN4PSIzOTIiIGN5PSIyMTAiIHI9IjIuNCIvPjxjaXJjbGUgY3g9IjQwOCIgY3k9IjIxMCIgcj0iMi40Ii8+PC9nPgogIDxnIGZpbGw9IiNGRkZERjYiIHN0cm9rZS13aWR0aD0iNCI+PGNpcmNsZSBjeD0iNDk4IiBjeT0iODYiIHI9IjgiLz48Y2lyY2xlIGN4PSI1MTQiIGN5PSI2MiIgcj0iMTIiLz48L2c+CjwvZz48L2c+PC9zdmc+Cg==" alt=""><div><small>Step 4 of 6</small><b>Environments</b></div></div><p class="sq">Where will you test?</p><div class="kv"><span>local</span><b>localhost:5173</b></div><div class="kv"><span>staging</span><b>staging.pondsupply.example</b></div><div class="opt"><b>+ Pick a window</b><small>Bind to a browser tab or desktop app</small></div></div><div class="scr"><div class="sh"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2NCAyMiAyODAgMjcwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1YWNrIGhhcHB5LCBhbGwgcGFzc2VkIj48dGl0bGU+UXVhY2sgaGFwcHksIGFsbCBwYXNzZWQ8L3RpdGxlPjxkZWZzPjxjbGlwUGF0aCBpZD0iY0hlYWQiPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4Ii8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImNCb2R5Ij48cGF0aCBkPSJNMjk2IDMwNEMyOTIgMjMyIDM0MCAyMDYgNDAwIDIwNkM0NjAgMjA2IDUwOCAyMzIgNTA0IDMwNEM1MDIgMzYyIDQ2MiAzOTQgNDAwIDM5NEMzMzggMzk0IDI5OCAzNjIgMjk2IDMwNFoiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBzdHJva2U9IiMzQTI2MjIiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48ZyBpZD0iaGVhZCI+CiAgPHBhdGggZD0iTTM5MCA3MEMzNzggNDQgNDAwIDM2IDQwOCA1OEM0MTQgNDAgNDM2IDQ2IDQyMiA3MCIgZmlsbD0iI0ZGRDQzQiIvPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4IiBmaWxsPSIjRkZENDNCIi8+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NIZWFkKSIgc3Ryb2tlPSJub25lIj48Y2lyY2xlIGN4PSI0NzAiIGN5PSIyMTAiIHI9Ijk2IiBmaWxsPSIjRjJCNzBGIi8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iMTg4IiByPSIxMDQiIGZpbGw9IiNGRkQ0M0IiLz48ZWxsaXBzZSBjeD0iMzcwIiBjeT0iMTAwIiByeD0iMzQiIHJ5PSIxNiIgZmlsbD0iI0ZGRjBBMCIgb3BhY2l0eT0iLjgiLz48L2c+CiAgPGNpcmNsZSBjeD0iNDAwIiBjeT0iMTcyIiByPSIxMDgiIGZpbGw9Im5vbmUiLz4KICA8ZyBzdHJva2U9Im5vbmUiPjxlbGxpcHNlIGN4PSIzMjgiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjxlbGxpcHNlIGN4PSI0NzIiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjwvZz4KICA8cGF0aCBkPSJNMzQ0IDE4NnExMi0xNCAyNCAwTTQzMiAxODZxMTItMTQgMjQgMCIgZmlsbD0ibm9uZSIvPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iNyI+PGNpcmNsZSBjeD0iMzU0IiBjeT0iMTgwIiByPSIzNiIvPjxjaXJjbGUgY3g9IjQ0NiIgY3k9IjE4MCIgcj0iMzYiLz48cGF0aCBkPSJNMzkwIDE3NnExMC04IDIwIDBNMzE4IDE3NkwyOTYgMTY4TTQ4MiAxNzZMNTA0IDE2OCIvPjwvZz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNSIgb3BhY2l0eT0iLjkiPjxwYXRoIGQ9Ik0zMzAgMTY2YTI2IDI2IDAgMCAxIDE2LTE4Ii8+PHBhdGggZD0iTTQyMiAxNjZhMjYgMjYgMCAwIDEgMTYtMTgiLz48L2c+CiAgPHBhdGggZD0iTTM4MiAyMjJDMzkwIDI0MCA0MTAgMjQwIDQxOCAyMjIiIGZpbGw9IiNERTY0MTAiLz4KICA8cGF0aCBkPSJNMzY2IDIxMkMzNjQgMTk2IDQzNiAxOTYgNDM0IDIxMkM0MzIgMjI2IDQxNiAyMzAgNDAwIDIzMEMzODQgMjMwIDM2OCAyMjYgMzY2IDIxMloiIGZpbGw9IiNGRjhBMUYiLz4KICA8cGF0aCBkPSJNMzc4IDIwNnExMC00IDIwLTIiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBmaWxsPSJub25lIiBvcGFjaXR5PSIuNzUiLz4KICA8ZyBzdHJva2U9Im5vbmUiIGZpbGw9IiMzQTI2MjIiPjxjaXJjbGUgY3g9IjM5MiIgY3k9IjIxMCIgcj0iMi40Ii8+PGNpcmNsZSBjeD0iNDA4IiBjeT0iMjEwIiByPSIyLjQiLz48L2c+CiAgPHBhdGggZD0iTTUwMCA5MGw1IDEyIDEyIDUtMTIgNS01IDEyLTUtMTItMTItNSAxMi01eiIgZmlsbD0iI0ZGRDIzRiIgc3Ryb2tlLXdpZHRoPSI0Ii8+CjwvZz48L2c+PC9zdmc+Cg==" alt=""><div><small>Step 5 of 6</small><b>Automation</b></div></div><p class="sq">Playwright tests tagged @row:ID</p><div class="kv"><span>Checkout</span><b>12 of 40 rows</b></div><div class="bar"><i style="width:30%"></i></div><div class="kv"><span>Login</span><b>9 of 11 rows</b></div><div class="bar"><i style="width:82%"></i></div><p class="why">Add the reporter line to playwright.config.ts to stream results back.</p></div><div class="scr"><div class="sh"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjI2NCAyMiAyODAgMjcwIiByb2xlPSJpbWciIGFyaWEtbGFiZWw9IlF1YWNrIGhhcHB5LCBhbGwgcGFzc2VkIj48dGl0bGU+UXVhY2sgaGFwcHksIGFsbCBwYXNzZWQ8L3RpdGxlPjxkZWZzPjxjbGlwUGF0aCBpZD0iY0hlYWQiPjxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4Ii8+PC9jbGlwUGF0aD48Y2xpcFBhdGggaWQ9ImNCb2R5Ij48cGF0aCBkPSJNMjk2IDMwNEMyOTIgMjMyIDM0MCAyMDYgNDAwIDIwNkM0NjAgMjA2IDUwOCAyMzIgNTA0IDMwNEM1MDIgMzYyIDQ2MiAzOTQgNDAwIDM5NEMzMzggMzk0IDI5OCAzNjIgMjk2IDMwNFoiLz48L2NsaXBQYXRoPjwvZGVmcz48ZyBzdHJva2U9IiMzQTI2MjIiIHN0cm9rZS13aWR0aD0iNiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIj48ZyBpZD0iaGVhZCI+CiAgPHBhdGggZD0iTTM5MCA3MEMzNzggNDQgNDAwIDM2IDQwOCA1OEM0MTQgNDAgNDM2IDQ2IDQyMiA3MCIgZmlsbD0iI0ZGRDQzQiIvPgogIDxjaXJjbGUgY3g9IjQwMCIgY3k9IjE3MiIgcj0iMTA4IiBmaWxsPSIjRkZENDNCIi8+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2NIZWFkKSIgc3Ryb2tlPSJub25lIj48Y2lyY2xlIGN4PSI0NzAiIGN5PSIyMTAiIHI9Ijk2IiBmaWxsPSIjRjJCNzBGIi8+PGNpcmNsZSBjeD0iNDIwIiBjeT0iMTg4IiByPSIxMDQiIGZpbGw9IiNGRkQ0M0IiLz48ZWxsaXBzZSBjeD0iMzcwIiBjeT0iMTAwIiByeD0iMzQiIHJ5PSIxNiIgZmlsbD0iI0ZGRjBBMCIgb3BhY2l0eT0iLjgiLz48L2c+CiAgPGNpcmNsZSBjeD0iNDAwIiBjeT0iMTcyIiByPSIxMDgiIGZpbGw9Im5vbmUiLz4KICA8ZyBzdHJva2U9Im5vbmUiPjxlbGxpcHNlIGN4PSIzMjgiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjxlbGxpcHNlIGN4PSI0NzIiIGN5PSIyMTQiIHJ4PSIxNyIgcnk9IjEwIiBmaWxsPSIjRkY4RkEwIiBvcGFjaXR5PSIuOCIvPjwvZz4KICA8cGF0aCBkPSJNMzQ0IDE4NnExMi0xNCAyNCAwTTQzMiAxODZxMTItMTQgMjQgMCIgZmlsbD0ibm9uZSIvPgogIDxnIGZpbGw9Im5vbmUiIHN0cm9rZS13aWR0aD0iNyI+PGNpcmNsZSBjeD0iMzU0IiBjeT0iMTgwIiByPSIzNiIvPjxjaXJjbGUgY3g9IjQ0NiIgY3k9IjE4MCIgcj0iMzYiLz48cGF0aCBkPSJNMzkwIDE3NnExMC04IDIwIDBNMzE4IDE3NkwyOTYgMTY4TTQ4MiAxNzZMNTA0IDE2OCIvPjwvZz4KICA8ZyBmaWxsPSJub25lIiBzdHJva2U9IiNmZmYiIHN0cm9rZS13aWR0aD0iNSIgb3BhY2l0eT0iLjkiPjxwYXRoIGQ9Ik0zMzAgMTY2YTI2IDI2IDAgMCAxIDE2LTE4Ii8+PHBhdGggZD0iTTQyMiAxNjZhMjYgMjYgMCAwIDEgMTYtMTgiLz48L2c+CiAgPHBhdGggZD0iTTM4MiAyMjJDMzkwIDI0MCA0MTAgMjQwIDQxOCAyMjIiIGZpbGw9IiNERTY0MTAiLz4KICA8cGF0aCBkPSJNMzY2IDIxMkMzNjQgMTk2IDQzNiAxOTYgNDM0IDIxMkM0MzIgMjI2IDQxNiAyMzAgNDAwIDIzMEMzODQgMjMwIDM2OCAyMjYgMzY2IDIxMloiIGZpbGw9IiNGRjhBMUYiLz4KICA8cGF0aCBkPSJNMzc4IDIwNnExMC00IDIwLTIiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSI0IiBmaWxsPSJub25lIiBvcGFjaXR5PSIuNzUiLz4KICA8ZyBzdHJva2U9Im5vbmUiIGZpbGw9IiMzQTI2MjIiPjxjaXJjbGUgY3g9IjM5MiIgY3k9IjIxMCIgcj0iMi40Ii8+PGNpcmNsZSBjeD0iNDA4IiBjeT0iMjEwIiByPSIyLjQiLz48L2c+CiAgPHBhdGggZD0iTTUwMCA5MGw1IDEyIDEyIDUtMTIgNS01IDEyLTUtMTItMTItNSAxMi01eiIgZmlsbD0iI0ZGRDIzRiIgc3Ryb2tlLXdpZHRoPSI0Ii8+CjwvZz48L2c+PC9zdmc+Cg==" alt=""><div><small>Step 6 of 6</small><b>Review and save</b></div></div><p class="sq">Writes one file: .quack/project.toml</p><pre class="mini">id = "pond-supply-web"
+[[suite]] checkout, login
+[[environment]] local, staging
+[automation.playwright]</pre><div class="opt on"><b>Save and start your first run</b></div></div></div>
+  <div class="acts" style="margin-top:10px"><button class="btn" type="button" id="sPrev">Previous</button><button class="btn" type="button" id="sNext">Next</button></div>
+  <div class="two">
+    <div><h3>What lives where</h3><div class="scroll"><table class="stack"><thead><tr><th>What</th><th>Where</th><th>Committed</th></tr></thead><tbody><tr><td data-l="What"><b>Project config</b></td><td data-l="Where"><code>.quack/project.toml</code></td><td data-l="Committed">Committed</td></tr><tr><td data-l="What"><b>Suite sheets</b></td><td data-l="Where"><code>where they already are, by path</code></td><td data-l="Committed">Your call</td></tr><tr><td data-l="What"><b>Playwright tests tagged @row:ID</b></td><td data-l="Where"><code>the repo's tests</code></td><td data-l="Committed">Committed</td></tr><tr><td data-l="What"><b>Runs, session logs, evidence</b></td><td data-l="Where"><code>Quack's app data folder, per project</code></td><td data-l="Committed">Never</td></tr><tr><td data-l="What"><b>Your name, defaults, recents</b></td><td data-l="Where"><code>~/.config/quack/config.toml</code></td><td data-l="Committed">Never</td></tr><tr><td data-l="What"><b>Claude key, Jira token</b></td><td data-l="Where"><code>OS keychain, referenced by name</code></td><td data-l="Committed">Never</td></tr></tbody></table></div>
+      <h3 style="margin-top:28px">Every day</h3><ol class="rules" style="margin-top:10px"><li>Quack picks the project from the window you are testing (URL or app title) or your editor's repo.</li><li><b>Start run</b>: suite, environment and build are pre-filled from git HEAD or the environment's version URL.</li><li>Test row by row; Playwright fills tagged rows. End the run for a summary, write-back and bug export.</li></ol>
+      <p class="note">Monorepos get one project file per package; Quack uses the nearest one. No repo? Quick sheet mode keeps working as today.</p></div>
+    <div><div class="codeh"><span>.quack/project.toml</span><button class="btn" type="button" id="copyToml">Copy</button></div><pre class="toml" id="toml">id = &quot;pond-supply-web&quot;
+name = &quot;Pond Supply web&quot;
+
+[[suite]]
+id = &quot;checkout&quot;
+name = &quot;Checkout regression&quot;
+sheet = &quot;qa/checkout_regression.xlsx&quot;
+worksheet = &quot;Regression&quot;          # optional, first sheet if missing
+id_column = &quot;ID&quot;                   # required for automation links
+result_column = &quot;Result&quot;
+write_back = &quot;results-column&quot;      # results-column | results-file | none
+columns.&quot;Browser&quot; = { kind = &quot;enum&quot;, options = [&quot;Chrome&quot;, &quot;Firefox&quot;, &quot;Safari&quot;] }
+columns.&quot;Steps&quot;   = { kind = &quot;info&quot; }
+
+[[environment]]
+id = &quot;local&quot;
+url = &quot;http://localhost:5173&quot;
+window = { url_prefix = &quot;http://localhost:5173&quot; }
+build = { git = &quot;HEAD&quot; }
+
+[[environment]]
+id = &quot;staging&quot;
+url = &quot;https://staging.pondsupply.example&quot;
+window = { url_prefix = &quot;https://staging.pondsupply.example&quot; }
+build = { http = &quot;https://staging.pondsupply.example/version&quot;, json = &quot;commit&quot; }
+
+[automation.playwright]
+config = &quot;playwright.config.ts&quot;
+tag = &quot;@row:{id}&quot;
+command = &quot;npx playwright test --grep {tag} --project {browser}&quot;
+env = { BASE_URL = &quot;{environment.url}&quot; }
+
+[integrations.jira]
+site = &quot;pondsupply.atlassian.net&quot;
+project = &quot;PS&quot;
+token = &quot;keychain:quack/jira&quot;      # a reference, never the token
+</pre></div>
+  </div>
+</div></section>
+
+<section class="band" id="features" style="background:var(--soft)"><div class="wrap">
+  <h2>New features and improvements</h2>
+  <p class="lead">The pasted brief covers import, overlay, ENUM and CHECKLIST forms, and Playwright. These turn it from a form into a tool a QA team keeps open all day.</p>
+  <div class="feat" id="feat"></div>
+</div></section>
+
+<section class="band arch" id="architecture"><div class="wrap">
+  <h2>One Rust core, two native shells</h2>
+  <p class="lead">Everything that is not pixels lives in <code>quack-core</code>: parsing, schema, the session log and the Playwright bridge. Shells only draw the overlay and pass events. macOS gets a Swift shell because a non-activating <code>NSPanel</code> is the only clean way to float over another app without stealing its focus.</p>
+  <div class="route" id="route"></div>
+  <div class="core"><span>quack-core (Rust crate): commands in, events out, one API for every shell</span><span class="mono">uniffi + JSON-RPC over stdio</span></div>
+  <div class="lanes">
+    <div class="lane"><h3>Windows shell</h3><ul><li>Rust, winit + egui on wgpu</li><li>Layered, topmost window; <code>WS_EX_TRANSPARENT</code> toggled for click-through</li><li>Follows target via <code>SetWinEventHook</code></li><li>MSIX, signed</li></ul></div>
+    <div class="lane"><h3>Linux shell</h3><ul><li>Same Rust shell as Windows</li><li>X11: input shape for click-through</li><li>Wayland: <code>wlr-layer-shell</code> where offered, plain always-on-top window elsewhere</li><li>AppImage and .deb</li></ul></div>
+    <div class="lane"><h3>macOS shell</h3><ul><li>Swift, SwiftUI inside a <code>.nonactivatingPanel</code></li><li>Window level <code>.floating</code>, joins all Spaces</li><li>Core shipped as an XCFramework via UniFFI</li><li>Notarized .dmg</li></ul></div>
+  </div>
+  <div class="warn">
+    <div><b>GNOME on Wayland has no layer-shell.</b>Quack falls back to a normal window there; it cannot pin to another app's window. Say so in the UI rather than fake it.</div>
+    <div><b>Editing XLSX in place is the hard part.</b>Write-back uses <code>umya-spreadsheet</code> to keep the team's formatting and formulas; CSV write-back is plain.</div>
+    <div><b>Spreadsheets are untrusted input.</b>Parsing runs with size and cell limits, no formula evaluation, no external links followed.</div>
+  </div>
+</div></section>
+
+<section class="band" id="integrations"><div class="wrap">
+  <h2>What plugs in, and in which direction</h2>
+  <div class="scroll"><table class="stack"><thead><tr><th>Integration</th><th>Direction</th><th>What moves</th><th>Phase</th></tr></thead><tbody id="ints"></tbody></table></div>
+</div></section>
+
+<section class="band" id="team" style="background:var(--panel)"><div class="wrap">
+  <h2>The build crew: the Claude agents that build Quack</h2>
+  <p class="lead">When you give me a Quack task, I don't do all of it on one model. I split the work between these roles, run each one as a subagent on the cheapest model that can handle it, and move up a model only when the work needs it. You approve every merge.</p>
+  <div class="team" id="teamg"></div>
+</div></section>
+
+<section class="band" id="routing"><div class="wrap">
+  <h2>How I route the tasks you give me</h2>
+  <p class="lead">This is how I work on Quack, not a feature of the app. Each task gets a score from 0 to 3 on four questions. The total picks the model that builds it, and a separate agent checks the result.</p>
+  <div class="rub" id="rub"></div>
+  <div class="scale"><span class="m-Haiku">Haiku 5.5<b>0–2</b></span><span class="m-Sonnet">Sonnet 5.5<b>3–5</b></span><span class="m-Opus">Opus 5.5<b>6–8</b></span><span class="m-Fable">Fable 5.2<b>9–12</b></span></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Task you give me</th><th>Crew role</th><th class="n">Score</th><th>Builds it</th><th>Checks it</th></tr></thead><tbody id="tasks"></tbody></table></div>
+  <h3 style="margin-top:32px">Escalation rules</h3>
+  <ol class="rules" style="margin-top:10px">
+    <li>Start at the scored model. If its work fails the check twice, move up one model. Below a score of 9, don't jump straight to Fable.</li>
+    <li>The model that wrote the code never does the only check. A fresh agent reviews, one model higher when the score is 6 or more.</li>
+    <li>Haiku runs every build, test, fixture and screenshot job, whoever wrote the code.</li>
+    <li>Re-score when a task touches more files than estimated. A task that keeps spreading usually needs a stronger model.</li>
+  </ol>
+</div></section>
+
+<section class="band" id="roadmap" style="padding-top:0"><div class="wrap">
+  <h2>Three releases</h2>
+  <div class="road">
+    <div><small>Pond, v0.1, about 5 weeks</small><h3>One tester, one project</h3><ul><li>Project setup, .quack/project.toml, runs</li><li>CSV and XLSX import, header hints</li><li>Overlay on Windows and macOS</li><li>ENUM, CHECKLIST, text fields, hotkeys</li><li>CSV write-back, session resume</li></ul></div>
+    <div><small>Paddle, v0.5, about 6 more weeks</small><h3>Playwright in the loop</h3><ul><li>Row tags and <code>@quack/reporter</code></li><li>Evidence capture, traces on rows</li><li>XLSX write-back that keeps formatting</li><li>Linux X11, then Wayland</li></ul></div>
+    <div><small>Flight, v1.0</small><h3>A team tool</h3><ul><li>Bug export to Jira, Linear, GitHub</li><li>Run diffs, flake flags</li><li>Ask Quack triage with Claude</li><li>Shared sessions across testers</li></ul></div>
+  </div>
+  <p class="note">Durations are estimates for planning, not commitments.</p>
+</div></section>
+
+<footer class="band"><div class="wrap"><span>Quack, a QA overlay. Concept page.</span><span>Rust for Windows and Linux, Swift for macOS.</span></div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- content data ---------- */
+const FEAT=[
+ ["Column type inference","Reads values and header hints like Result [enum: Pass|Fail] to pick ENUM, CHECKLIST, TEXT, NUMBER, DATE or URL. A quack.toml beside the sheet overrides any guess.","Import"],
+ ["Pin to the app under test","The overlay follows the target window as it moves or resizes, and turns click-through with one key so testers can work the app beneath it.","Overlay"],
+ ["Keyboard-first rows","J and K step rows, 1 to 4 set the result, Space ticks the focused check. A full regression pass without touching the mouse.","Overlay"],
+ ["Evidence on the row","Drag a box to capture a screenshot or a short clip; it is stored with the row and travels with any bug export.","Capture"],
+ ["Playwright per row","Tag tests @row:TC-103. Run one row, a filter or the whole sheet; the reporter fills Result, Checks and a trace link as tests finish.","Run"],
+ ["Write-back that keeps the sheet","Results go back into the original XLSX with its colours, widths and formulas intact, or to a new results column.","Import"],
+ ["Session log with undo","Every edit is an event in a local SQLite log. Undo, resume after a crash, and see who changed a row and when.","Core"],
+ ["Run diff and flake flags","Compare two runs of the same sheet. Rows that flip between Pass and Fail with no code change get flagged as flaky.","Report"],
+ ["Ask Quack","Rubber-duck triage: paste your own Claude API key once (kept in the OS keychain, never in the sheet) and Claude reads the failing trace and row, explains the likely cause and drafts the bug report for you to edit.","AI"],
+ ["Quack MCP server","Quack exposes the open session over MCP, so Claude Code or any MCP client can list rows, run one in Playwright and record the result.","AI"]
+];
+const STN=[
+ ["Import","Pick file, sheet and header row.","calamine, csv"],
+ ["Schema","Infer column kinds, apply hints.","quack.toml"],
+ ["Session","Event log, undo, resume.","rusqlite"],
+ ["Overlay","Shell draws the generated form.","egui / SwiftUI"],
+ ["Runner","Spawn Playwright, stream results.","@quack/reporter"],
+ ["Write-back","Results into the sheet, exports out.","umya-spreadsheet"]
+];
+const INTS=[
+ ["CSV, XLSX, XLS, ODS","In and out","Test cases in, results and evidence links back into the same file","v0.1"],
+ ["Playwright","Both","Run by row tag; status, duration, trace and screenshot per row","v0.5"],
+ ["GitHub Actions and other CI","In","Import the reporter's JSON from a headless run into a session","v0.5"],
+ ["Google Sheets","In and out","Same as XLSX through the Sheets API, with OAuth","v1.0"],
+ ["Jira, Linear, GitHub Issues","Out","Failed row becomes a bug with steps, expected, evidence and trace","v1.0"],
+ ["TestRail, Xray, Zephyr","In and out","Import suites as sheets, push results back by case id","Later"],
+ ["Slack, Teams","Out","Run summary with pass rate and links to failed rows","v1.0"],
+ ["Claude API, your own key","Both","Failure triage, bug drafts, column inference fallback; the key stays in the OS keychain","v1.0"],
+ ["MCP server","Both","Claude Code and other MCP clients read rows, run them and write results","v1.0"]
+];
+const TEAM=[
+ ["Lead architect","Owns the quack-core API, the FFI contract and the session log format. Writes the decisions others build on.",["Fable","Opus"]],
+ ["Overlay engineer, Windows and Linux","Rust shell: transparent topmost windows, click-through, window following, Wayland fallbacks.",["Fable","Sonnet"]],
+ ["macOS engineer","Swift shell: NSPanel focus rules, SwiftUI forms, screen-capture permission, notarization.",["Opus","Sonnet"]],
+ ["Core and import engineer","Parsers, schema inference, XLSX write-back, quack.toml.",["Sonnet","Opus"]],
+ ["Automation engineer","Playwright reporter and fixtures, CI import, row tagging conventions.",["Sonnet","Haiku"]],
+ ["QA automation","Writes the test suites for core and shells; a Haiku worker runs them on every change.",["Sonnet","Haiku"]],
+ ["Independent reviewer","Correctness and security review: unsafe and FFI code, untrusted spreadsheet parsing, token storage.",["Opus","Fable"]],
+ ["Design and mascot","Overlay UI, the duck in 3D and 2D, docs illustrations, motion.",["Sonnet","Haiku"]],
+ ["Release engineer and writer","Signing and packaging for three platforms, changelogs, install docs.",["Haiku","Sonnet"]]
+];
+const MOD={Haiku:["Haiku 5.5","claude-haiku-5-5"],Sonnet:["Sonnet 5.5","claude-sonnet-5-5"],Opus:["Opus 5.5","claude-opus-5-5"],Fable:["Fable 5.2","claude-fable-5-2"]};
+const FAC=[["Ambiguity","How much of the answer is a decision nobody has made yet?"],["Risk","What breaks, leaks or corrupts data if it is wrong?"],["Breadth","How many crates, platforms or files does it touch?"],["Novelty","Is there a precedent in this repo or a well-known pattern?"]];
+const TASKS=[
+ ["Click-through overlay on Windows, X11 and Wayland","Overlay engineer",3,3,3,3],
+ ["UniFFI contract between core and the Swift shell","Lead architect",2,3,3,2],
+ ["Session event log, undo and crash resume","Lead architect",2,3,2,2],
+ ["Harden XLSX parsing against hostile files","Core and import",1,3,2,2],
+ ["NSPanel that never steals focus from the app","macOS engineer",2,2,1,2],
+ ["Keychain storage for the user's Claude API key","Independent reviewer",1,3,1,1],
+ ["XLSX write-back that keeps formatting","Core and import",2,2,1,1],
+ ["Quack MCP server: list, run and record rows","Automation engineer",1,2,1,1],
+ ["Column type inference heuristics","Core and import",2,1,1,1],
+ ["@quack/reporter for Playwright","Automation engineer",1,1,2,1],
+ ["Jira and Linear bug export","Automation engineer",1,1,1,0],
+ ["ENUM and CHECKLIST fields in SwiftUI and egui","Design and mascot",1,0,1,1],
+ ["Animate the duck mascot","Design and mascot",1,0,0,1],
+ ["Generate CSV and XLSX test fixtures","QA automation",0,0,1,0],
+ ["Run the test suites and report results","QA automation",0,0,0,0],
+ ["Changelog and release notes","Release engineer",0,0,0,0]
+];
+const route=t=>t<=2?"Haiku":t<=5?"Sonnet":t<=8?"Opus":"Fable";
+const UP={Haiku:"Sonnet",Sonnet:"Opus",Opus:"Fable",Fable:"Fable"};
+const checker=(k,t)=>t>=6?UP[k]:k==="Haiku"?"Sonnet":k;
+
+/* ---------- static renders ---------- */
+$('#feat').innerHTML=FEAT.map(f=>`<article><span class="tag">${esc(f[2])}</span><h3>${esc(f[0])}</h3><p>${esc(f[1])}</p></article>`).join('');
+$('#route').innerHTML=STN.map(s=>`<div class="stn"><b>${esc(s[0])}</b><p>${esc(s[1])}</p><code>${esc(s[2])}</code></div>`).join('');
+$('#ints').innerHTML=INTS.map(r=>`<tr><td data-l="Integration"><b>${esc(r[0])}</b></td><td data-l="Direction">${esc(r[1])}</td><td data-l="What moves">${esc(r[2])}</td><td data-l="Phase" class="ph">${esc(r[3])}</td></tr>`).join('');
+$('#teamg').innerHTML=TEAM.map(m=>`<div class="mem"><h3>${esc(m[0])}</h3><p>${esc(m[1])}</p><div class="mods">${m[2].map((k,i)=>`<span class="m m-${k}">${i?'Escalates to ':'Mostly '}${esc(MOD[k][0])}</span>`).join('')}</div></div>`).join('');
+
+/* ---------- routing ---------- */
+$('#rub').innerHTML=FAC.map(f=>`<div><b>${esc(f[0])}</b>${esc(f[1])}</div>`).join('');
+$('#tasks').innerHTML=TASKS.map(t=>{const sc=t[2]+t[3]+t[4]+t[5],k=route(sc),c=checker(k,sc);return `<tr><td data-l="Task"><b>${esc(t[0])}</b></td><td data-l="Crew role">${esc(t[1])}</td><td data-l="Score" class="n">${sc} <small style="color:var(--mut)">(${t.slice(2).join('+')})</small></td><td data-l="Builds it"><span class="m m-${k}">${esc(MOD[k][0])}</span></td><td data-l="Checks it"><span class="m m-${c}">${esc(MOD[c][0])}</span>${c===k?' <small style="color:var(--mut)">fresh agent</small>':''}</td></tr>`}).join('');
+
+/* ---------- overlay demo ---------- */
+const RES=["Pass","Fail","Blocked","Skip"],BRW=["Chrome","Firefox","Safari"],CHK=["Totals","Tax line","Promo code","Receipt email"];
+const ROWS=[
+ ["TC-101","Guest checkout with a card","Confirmation shows total $84.20","pass","Pass",[0,1,2,3],"Chrome",""],
+ ["TC-102","Promo code SAVE10 applies","Subtotal drops 10% before tax","pass","Pass",[0,1,2],"Firefox",""],
+ ["TC-103","Declined card shows an error","Inline error, no order is created","pass","",[],"Chrome",""],
+ ["TC-104","Tax for a California address","Tax line matches the CA rate table","fail","",[],"Chrome",""],
+ ["TC-105","Receipt email is sent","Email arrives within 60 seconds","pass","",[],"Safari",""],
+ ["TC-106","Saved address autofills","Shipping fields fill from the profile","pass","",[],"Chrome",""],
+ ["TC-107","Removing the last item","Cart shows its empty state","pass","",[],"Firefox",""],
+ ["TC-108","Switch currency to EUR","All prices and total show in euros","none","",[],"Chrome",""]
+].map(r=>({id:r[0],sc:r[1],ex:r[2],sim:r[3],res:r[4],cks:new Set(r[5]),brw:r[6],nts:r[7]}));
+let cur=2,running=false;
+$('#chips').innerHTML=[["ID","key"],["Scenario","title"],["Expected","read-only"],["Result","ENUM, 4 values"],["Browser","ENUM, 3 values"],["Checks","CHECKLIST, 4 items"],["Notes","TEXT"],["Playwright","tag @row:ID"]].map(c=>`<span class="chip"><b>${esc(c[0])}</b> ${esc(c[1])}</span>`).join('');
+$('#brw').innerHTML=BRW.map(b=>`<option>${b}</option>`).join('');
+const drawRow=()=>{
+  const r=ROWS[cur];
+  $('#pos').textContent=`Row ${cur+1} of ${ROWS.length}`;
+  $('#strip').innerHTML=ROWS.map((x,i)=>`<button type="button" data-i="${i}" class="${x.res?'st-'+x.res:''} ${i===cur?'cur':''}" aria-label="Row ${i+1}, ${x.res||'not run'}">${i+1}</button>`).join('');
+  $('#sc').textContent=r.id+'  '+r.sc;$('#ex').textContent='Expected: '+r.ex;
+  $('#res').innerHTML=RES.map((v,i)=>`<button type="button" data-v="${v}" aria-pressed="${r.res===v}">${i+1} ${v}</button>`).join('');
+  $('#brw').value=r.brw;$('#nts').value=r.nts;
+  $('#cks').innerHTML=CHK.map((c,i)=>`<label><input type="checkbox" data-i="${i}" ${r.cks.has(i)?'checked':''}>${c}</label>`).join('');
+  $('#run').disabled=running;
+};
+const go=i=>{if(running)return;cur=(i+ROWS.length)%ROWS.length;drawRow()};
+$('#strip').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.i)});
+$('#res').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=ROWS[cur];r.res=r.res===b.dataset.v?'':b.dataset.v;drawRow()});
+$('#cks').addEventListener('change',e=>{const i=+e.target.dataset.i,s=ROWS[cur].cks;e.target.checked?s.add(i):s.delete(i)});
+$('#brw').addEventListener('change',e=>ROWS[cur].brw=e.target.value);
+$('#nts').addEventListener('input',e=>ROWS[cur].nts=e.target.value);
+$('#next').addEventListener('click',()=>go(cur+1));
+$('#prev').addEventListener('click',()=>go(cur-1));
+$('#stage').addEventListener('keydown',e=>{
+  if(e.target.matches('textarea,select'))return;
+  const k=e.key.toLowerCase();
+  if(k==='j'){go(cur+1);e.preventDefault()}else if(k==='k'){go(cur-1);e.preventDefault()}
+  else if('1234'.includes(k)&&k.length===1){ROWS[cur].res=RES[+k-1];drawRow();e.preventDefault()}
+});
+const logEl=$('#log');
+const say=(t,c)=>{const s=document.createElement('span');if(c)s.className=c;s.textContent=t+'\n';logEl.appendChild(s);logEl.scrollTop=logEl.scrollHeight};
+logEl.textContent='Waiting for a run.\n';
+$('#run').addEventListener('click',()=>{
+  if(running)return;running=true;drawRow();const r=ROWS[cur];logEl.textContent='';
+  const L=[[`$ npx playwright test --grep @row:${r.id} --reporter=@quack/reporter`,''],[`Running 1 test using 1 worker  [${r.brw.toLowerCase()}]`,'']];
+  if(r.sim==='pass')L.push([`  ✓ ${r.id} ${r.sc.toLowerCase()} (2.4s)`,'g'],[`quack: Result=Pass, Checks 4/4, trace saved`,'y']);
+  else if(r.sim==='fail')L.push([`  ✘ ${r.id} ${r.sc.toLowerCase()} (3.1s)`,'r'],[`    expect(taxLine).toHaveText('$6.20')  received '$6.51'`,'r'],[`quack: Result=Fail, Tax line unchecked, trace + screenshot on row`,'y']);
+  else L.push([`  no test tagged @row:${r.id}`,'r'],[`quack: row left for manual testing`,'y']);
+  L.forEach((l,i)=>setTimeout(()=>{say(l[0],l[1]);if(i===L.length-1){
+    if(r.sim==='pass'){r.res='Pass';r.cks=new Set([0,1,2,3])}
+    else if(r.sim==='fail'){r.res='Fail';r.cks=new Set([0,2]);r.nts='Tax $6.51, expected $6.20. Trace attached.'}
+    running=false;drawRow()}},RM?0:(i+1)*450));
+});
+drawRow();
+
+
+{const sc=$('#scrs');const step=d=>{const c=sc.querySelector('.scr');sc.scrollBy({left:d*(c.offsetWidth+16),behavior:RM?'auto':'smooth'})};
+$('#sPrev').addEventListener('click',()=>step(-1));$('#sNext').addEventListener('click',()=>step(1));
+sc.addEventListener('keydown',e=>{if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}});
+$('#copyToml').addEventListener('click',async e=>{try{await navigator.clipboard.writeText($('#toml').textContent);e.target.textContent='Copied'}catch(x){e.target.textContent='Select and copy'}setTimeout(()=>e.target.textContent='Copy',1500)})}
+
+/* ---------- 2D duck ---------- */
+const fig=$('#duckfig'),bubble=$('#bubble'),G=window.gsap;
+const LINES=["Quack!","Row 3 passed.","Did you check the tax line?","Explain it to me slowly.","Trace attached.","Quack quack."];
+let li=0,bt,ticks=0;
+const tk=[...document.querySelectorAll('#duck .tk')];
+tk.forEach(p=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L});
+const tick=(p,on,d)=>{const L=p.getTotalLength();if(G&&!RM)G.to(p,{strokeDashoffset:on?0:L,duration:d??.35,ease:'power2.out'});else p.style.strokeDashoffset=on?0:L};
+tick(tk[0],1,0);tick(tk[1],1,0);ticks=2;
+if(G){
+  G.defaults({ease:'sine.inOut'});
+  G.set('#head',{svgOrigin:'400 268'});G.set('#billB',{svgOrigin:'400 222'});G.set('#sq',{svgOrigin:'400 394'});G.set('#wing',{svgOrigin:'316 286'});G.set('#clip',{svgOrigin:'436 330'});
+  if(!RM){
+    G.to('#bob',{y:-7,duration:1.6,yoyo:true,repeat:-1});
+    G.to('#bob',{rotation:1.5,svgOrigin:'400 384',duration:2.3,yoyo:true,repeat:-1});
+    G.to('#waves',{x:100,duration:3.2,ease:'none',repeat:-1});
+    G.to('#clip',{rotation:-3,duration:1.9,yoyo:true,repeat:-1,delay:.4});
+    G.fromTo('#rip .r',{scale:.72,opacity:.6,svgOrigin:'400 388'},{scale:1.25,opacity:0,duration:3.2,ease:'power1.out',repeat:-1,stagger:1.6});
+    [['#c1',-10,2.4],['#c2',-12,2.9],['#c3',-8,2.1]].forEach(c=>G.to(c[0],{y:'+='+c[1],duration:c[2],yoyo:true,repeat:-1}));
+    G.to('#s3',{y:-10,scaleY:.92,transformOrigin:'50% 100%',duration:1.3,yoyo:true,repeat:-1});G.to('#s1,#s2',{scale:.4,opacity:.3,transformOrigin:'50% 50%',duration:1.1,yoyo:true,repeat:-1,stagger:.55});
+    const blink=()=>{G.to('#eyeF,#eyeB',{scaleY:.1,duration:.07,yoyo:true,repeat:1});G.delayedCall(2.2+Math.random()*3,blink)};G.delayedCall(1.5,blink);
+  }
+  const hr=G.quickTo('#head','rotation',{duration:.6,ease:'power3.out'}),hx=G.quickTo('#head','x',{duration:.6,ease:'power3.out'}),
+    exf=G.quickTo('#eyeF','x',{duration:.25}),eyf=G.quickTo('#eyeF','y',{duration:.25}),exb=G.quickTo('#eyeB','x',{duration:.25}),eyb=G.quickTo('#eyeB','y',{duration:.25});
+  const look=(nx,ny)=>{nx=Math.max(-1,Math.min(1,nx));ny=Math.max(-1,Math.min(1,ny));hr(nx*8);hx(nx*5);exf(nx*11);exb(nx*11);eyf(ny*8);eyb(ny*8)};
+  addEventListener('pointermove',e=>{const h=document.querySelector('#head').getBoundingClientRect(),cx=h.left+h.width/2,cy=h.top+h.height*.55;look((e.clientX-cx)/(innerWidth*.35),(e.clientY-cy)/(innerHeight*.35))},{passive:true});
+  document.addEventListener('pointerleave',()=>look(0,0));
+}
+fig.addEventListener('click',()=>{
+  bubble.textContent=LINES[li++%LINES.length];bubble.classList.add('on');clearTimeout(bt);bt=setTimeout(()=>bubble.classList.remove('on'),1600);
+  if(ticks<3){tick(tk[ticks],1);ticks++}else{tk.forEach(p=>tick(p,0,.2));ticks=0}
+  if(G&&!RM){const t=G.timeline();
+    t.to('#sq',{scaleY:.9,scaleX:1.06,duration:.12,ease:'power2.out'})
+     .to('#billB',{scaleY:1.7,duration:.1},.05).set('#eyeB',{opacity:0},0).set('#wink',{opacity:1},0)
+     .to('#wing',{rotation:16,duration:.15,yoyo:true,repeat:3},.05)
+     .to('#sq',{scaleY:1,scaleX:1,duration:.6,ease:'elastic.out(1,.45)'},.12).to('#billB',{scaleY:1,duration:.25},.2)
+     .set('#eyeB',{opacity:1},.9).set('#wink',{opacity:0},.9);}
+});
+}
+</script>
+</body>
+</html>

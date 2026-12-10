@@ -1,0 +1,7 @@
+[workspace]
+resolver = "2"
+members = ["crates/quack-core", "crates/quack-overlay", "crates/quack-cli"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"

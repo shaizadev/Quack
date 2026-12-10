@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="264 22 280 270" role="img" aria-label="Quack face"><title>Quack face</title><defs><clipPath id="cHead"><circle cx="400" cy="172" r="108"/></clipPath><clipPath id="cBody"><path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z"/></clipPath></defs><g stroke="#3A2622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><g id="head">
+  <path d="M390 70C378 44 400 36 408 58C414 40 436 46 422 70" fill="#FFD43B"/>
+  <circle cx="400" cy="172" r="108" fill="#FFD43B"/>
+  <g clip-path="url(#cHead)" stroke="none"><circle cx="470" cy="210" r="96" fill="#F2B70F"/><circle cx="420" cy="188" r="104" fill="#FFD43B"/><ellipse cx="370" cy="100" rx="34" ry="16" fill="#FFF0A0" opacity=".8"/></g>
+  <circle cx="400" cy="172" r="108" fill="none"/>
+  <g stroke="none"><ellipse cx="328" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/><ellipse cx="472" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/></g>
+  <g stroke="none"><ellipse cx="356" cy="182" rx="10" ry="12.5" fill="#3A2622"/><circle cx="359" cy="177" r="3.8" fill="#fff"/><ellipse cx="444" cy="182" rx="10" ry="12.5" fill="#3A2622"/><circle cx="447" cy="177" r="3.8" fill="#fff"/></g>
+  <g fill="none" stroke-width="7"><circle cx="354" cy="180" r="36"/><circle cx="446" cy="180" r="36"/><path d="M390 176q10-8 20 0M318 176L296 168M482 176L504 168"/></g>
+  <g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><path d="M330 166a26 26 0 0 1 16-18"/><path d="M422 166a26 26 0 0 1 16-18"/></g>
+  <path d="M382 222C390 240 410 240 418 222" fill="#DE6410"/>
+  <path d="M366 212C364 196 436 196 434 212C432 226 416 230 400 230C384 230 368 226 366 212Z" fill="#FF8A1F"/>
+  <path d="M378 206q10-4 20-2" stroke="#fff" stroke-width="4" fill="none" opacity=".75"/>
+  <g stroke="none" fill="#3A2622"><circle cx="392" cy="210" r="2.4"/><circle cx="408" cy="210" r="2.4"/></g>
+  
+</g></g></svg>

@@ -1,0 +1,38 @@
+/* Quack components. Values come from tokens; fallbacks keep previews readable before tokens.css exists. */
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700;6..12,800&family=JetBrains+Mono:wght@400&display=swap');
+.q{font-family:var(--font-text,"Nunito Sans",system-ui,sans-serif);color:var(--panel-ink,#2E211D)}
+.q-panel{background:var(--panel,#FFF4D2);border:var(--stroke-panel,3px) solid var(--outline,#3A2622);border-radius:var(--radius-panel,22px);box-shadow:var(--sticker-lg,5px 5px 0 #3A2622);padding:var(--space-4,14px);display:grid;gap:var(--space-3,12px);width:400px;max-width:100%;color:var(--panel-ink,#2E211D)}
+.q-head{display:flex;align-items:center;gap:8px}
+.q-head img{width:28px;height:28px}
+.q-file{font:600 16px var(--font-display,"Fredoka",sans-serif);flex:1}
+.q-pos{font-weight:800;font-size:13px;white-space:nowrap}
+.q-icon{width:28px;height:28px;border-radius:9px;border:2px solid var(--outline,#3A2622);background:#fff;display:grid;place-items:center;font:700 14px var(--font-display,"Fredoka",sans-serif);color:var(--panel-ink,#2E211D)}
+.q-strip{display:flex;flex-wrap:wrap;gap:var(--space-1,4px)}
+.q-cell{width:30px;height:26px;border-radius:var(--radius-cell,7px);border:var(--stroke-control,2px) solid var(--outline,#3A2622);background:#fff;font:700 12px var(--font-text,"Nunito Sans",sans-serif);display:grid;place-items:center;color:var(--panel-ink,#2E211D)}
+.q-cell.pass{background:var(--pass,#247A4B);color:#fff}.q-cell.fail{background:var(--fail,#C8412F);color:#fff}.q-cell.blocked{background:var(--blocked,#6E56C2);color:#fff}.q-cell.skip{background:var(--skip,#7A6F67);color:#fff}
+.q-cell.cur{box-shadow:0 0 0 2px var(--duck,#FFD43B),0 0 0 4px var(--outline,#3A2622)}
+.q-id{font:600 19px/1.1 var(--font-display,"Fredoka",sans-serif)}
+.q-info{font-size:14.5px;line-height:1.45}.q-info b{font-weight:800}
+.q-label{font-size:13px;font-weight:800;display:block;margin-bottom:6px}.q-label small{font-size:12px;font-weight:600;color:#6A5A52;margin-left:4px}
+.q-pills{display:flex;flex-wrap:wrap;gap:var(--space-1,4px)}
+.q-pill{min-height:36px;padding:0 12px;border-radius:var(--radius-control,11px);border:var(--stroke-control,2px) solid var(--outline,#3A2622);background:#fff;font:700 14px var(--font-text,"Nunito Sans",sans-serif);color:var(--panel-ink,#2E211D)}
+.q-pill[aria-pressed=true]{background:var(--panel-ink,#2E211D);color:#fff}
+.q-checks{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px}
+.q-check{display:flex;align-items:center;gap:8px;min-height:30px;font-size:14.5px}
+.q-box{width:18px;height:18px;border-radius:5px;border:var(--stroke-control,2px) solid var(--outline,#3A2622);background:#fff;display:grid;place-items:center}
+.q-box svg{width:12px;height:12px}
+.q-field{width:100%;min-height:44px;border-radius:var(--radius-control,11px);border:var(--stroke-control,2px) solid var(--outline,#3A2622);background:#fff;padding:9px 11px;font:16px var(--font-text,"Nunito Sans",sans-serif);color:var(--panel-ink,#2E211D);box-sizing:border-box}
+.q-btns{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
+.q-btn{min-height:38px;padding:0 14px;border-radius:var(--radius-control,11px);border:var(--stroke-control,2px) solid var(--outline,#3A2622);background:#fff;box-shadow:var(--sticker-sm,2px 2px 0 #3A2622);font:600 15px var(--font-display,"Fredoka",sans-serif);color:var(--panel-ink,#2E211D)}
+.q-btn.primary{background:var(--duck,#FFD43B)}
+.q-btn.pressed{transform:translate(2px,2px);box-shadow:none}
+.q-btn:disabled{opacity:.5}
+.q-btn:focus-visible,.q-pill:focus-visible{outline:3px solid var(--focus,#3D5FC4);outline-offset:2px}
+.q-banner{border:var(--stroke-control,2px) solid var(--outline,#3A2622);border-radius:var(--radius-card,16px);padding:10px 12px;display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.4;color:var(--panel-ink,#2E211D)}
+.q-banner img{width:40px;height:40px;flex:none}
+.q-banner.info{background:var(--info-tint,#FFF8E5)}.q-banner.warn{background:var(--warn-tint,#FFE1DC)}
+.q-banner b{display:block;font-weight:800}
+.q-dock{position:relative;width:88px;height:88px}
+.q-dock img{width:88px;height:88px;filter:drop-shadow(3px 3px 0 #3A2622)}
+.q-badge{position:absolute;right:-4px;bottom:2px;background:var(--duck,#FFD43B);border:2px solid var(--outline,#3A2622);border-radius:var(--radius-round,999px);padding:1px 7px;font:800 12px var(--font-text,"Nunito Sans",sans-serif);color:var(--panel-ink,#2E211D)}
+.q-stage{padding:18px;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}

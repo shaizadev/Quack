@@ -1,0 +1,150 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-10T02:12:02Z"
+ },
+ "title": "Quack brand",
+ "namespace": "Quack",
+ "libraries": [],
+ "sections": {},
+ "groups": [
+  "Mascot",
+  "Logo"
+ ],
+ "assetGroups": {
+  "Mascot": {
+   "name": "Mascot",
+   "tile": "m",
+   "order": [
+    "quack-hero.svg",
+    "quack-wink.svg",
+    "face-open.svg",
+    "face-think.svg",
+    "face-happy.svg",
+    "face-worried.svg",
+    "face-sleep.svg",
+    "face-wink.svg",
+    "peek-open.svg",
+    "peek-think.svg",
+    "peek-happy.svg",
+    "peek-worried.svg",
+    "peek-sleep.svg",
+    "peek-wink.svg"
+   ],
+   "files": {
+    "quack-hero.svg": {
+     "name": "quack-hero.svg",
+     "blob": "45e6a7110d66120f810495ca99837d97",
+     "size": 3903,
+     "type": "image/svg+xml"
+    },
+    "quack-wink.svg": {
+     "name": "quack-wink.svg",
+     "blob": "7dab664844bfdfc57de03427abbbc824",
+     "size": 3844,
+     "type": "image/svg+xml"
+    },
+    "face-open.svg": {
+     "name": "face-open.svg",
+     "blob": "b6966e2077935101c4ce6b1ce3f0fb4f",
+     "size": 2142,
+     "type": "image/svg+xml"
+    },
+    "face-think.svg": {
+     "name": "face-think.svg",
+     "blob": "9c254256c2350b579b16a392fff46b4d",
+     "size": 2300,
+     "type": "image/svg+xml"
+    },
+    "face-happy.svg": {
+     "name": "face-happy.svg",
+     "blob": "f23347e3ac67afc90da11c43fedb36de",
+     "size": 2058,
+     "type": "image/svg+xml"
+    },
+    "face-worried.svg": {
+     "name": "face-worried.svg",
+     "blob": "8eb80ccecb62596158ba74b67ea4dd45",
+     "size": 2332,
+     "type": "image/svg+xml"
+    },
+    "face-sleep.svg": {
+     "name": "face-sleep.svg",
+     "blob": "10b0acece431c040bc70fbeebb8c0021",
+     "size": 2151,
+     "type": "image/svg+xml"
+    },
+    "face-wink.svg": {
+     "name": "face-wink.svg",
+     "blob": "86583f4edfe06d4cf774cbc8810e4247",
+     "size": 2082,
+     "type": "image/svg+xml"
+    },
+    "peek-open.svg": {
+     "name": "peek-open.svg",
+     "blob": "42f0863931a131d0933a1f7ee944e1b8",
+     "size": 2553,
+     "type": "image/svg+xml"
+    },
+    "peek-think.svg": {
+     "name": "peek-think.svg",
+     "blob": "812f159cb0b5f4073c070f8f24ce60f5",
+     "size": 2571,
+     "type": "image/svg+xml"
+    },
+    "peek-happy.svg": {
+     "name": "peek-happy.svg",
+     "blob": "45bb7ffee992ebf6df76ec7f9698b0ee",
+     "size": 2327,
+     "type": "image/svg+xml"
+    },
+    "peek-worried.svg": {
+     "name": "peek-worried.svg",
+     "blob": "91a80a230a90fa674ac11cfb1f97d13c",
+     "size": 2639,
+     "type": "image/svg+xml"
+    },
+    "peek-sleep.svg": {
+     "name": "peek-sleep.svg",
+     "blob": "9467ba75343420d1aa5072d219448439",
+     "size": 2335,
+     "type": "image/svg+xml"
+    },
+    "peek-wink.svg": {
+     "name": "peek-wink.svg",
+     "blob": "782b098d2f485cc2f9dab6ac66ebbcec",
+     "size": 2442,
+     "type": "image/svg+xml"
+    }
+   }
+  },
+  "Logo": {
+   "name": "Logo",
+   "tile": "s",
+   "order": [
+    "quack-mark.svg"
+   ],
+   "files": {
+    "quack-mark.svg": {
+     "name": "quack-mark.svg",
+     "blob": "bad77fd425c94d9d04acf54fd6bccfaf",
+     "size": 943,
+     "type": "image/svg+xml"
+    }
+   }
+  }
+ },
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-10T02:50:09Z",
+  "via": "Claude Code",
+  "note": "Peeking dock duck: peek-* mascot art and DockDuck update"
+ }
+}

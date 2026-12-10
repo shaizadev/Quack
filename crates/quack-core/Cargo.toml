@@ -1,0 +1,23 @@
+[package]
+name = "quack-core"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+calamine = "0.40.0"
+cfb = "0.17.0"
+csv = "1.4.0"
+directories = "6.0.0"
+encoding_rs = "0.8.44"
+quick-xml = "0.42.0"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+shlex = "2.0.1"
+thiserror = "2.0.21"
+toml = "1.2.3"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+rust_xlsxwriter = "0.105.0"
+tempfile = "3.27.0"
