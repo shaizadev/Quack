@@ -2,11 +2,10 @@
 //! the pixel size they are drawn at. The duck is never painted with code.
 use std::collections::HashMap;
 
-use eframe::egui::{self, Color32, ColorImage, Context, Rect, TextureHandle, TextureOptions, Ui, Vec2};
+use eframe::egui::{self, Color32, ColorImage, Context, Rect, TextureHandle, TextureOptions, Ui};
 use resvg::{tiny_skia, usvg};
 
 use crate::logic::Face;
-use crate::theme;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Img {
@@ -40,21 +39,17 @@ fn svg(img: Img) -> &'static [u8] {
 
 pub struct Art {
     opt: usvg::Options<'static>,
-    cache: HashMap<(Img, u32, u32, bool), TextureHandle>,
+    cache: HashMap<(Img, u32, u32), TextureHandle>,
 }
 
 impl Art {
     pub fn new() -> Self {
-        let mut opt = usvg::Options::default();
-        // face-sleep draws its "z" as text in Fredoka.
-        opt.fontdb_mut().load_font_data(theme::FREDOKA_TTF.to_vec());
-        opt.font_family = "Fredoka".into();
-        Self { opt, cache: HashMap::new() }
+        // The brand SVGs draw no text, so no fonts are loaded.
+        Self { opt: usvg::Options::default(), cache: HashMap::new() }
     }
 
     /// Rasterise `img` fitted and centred in a `w` x `h` pixel box.
-    /// `silhouette` gives a solid outline-brown copy, for the hard sticker shadow.
-    pub fn raster(&self, img: Img, w: u32, h: u32, silhouette: bool) -> ColorImage {
+    pub fn raster(&self, img: Img, w: u32, h: u32) -> ColorImage {
         let (w, h) = (w.max(1), h.max(1));
         let size = [w as usize, h as usize];
         let Ok(tree) = usvg::Tree::from_data(svg(img), &self.opt) else {
@@ -66,37 +61,27 @@ impl Art {
         let s = (w as f32 / tree.size().width()).min(h as f32 / tree.size().height());
         let (tx, ty) = ((w as f32 - tree.size().width() * s) / 2.0, (h as f32 - tree.size().height() * s) / 2.0);
         resvg::render(&tree, tiny_skia::Transform::from_scale(s, s).post_translate(tx, ty), &mut pm.as_mut());
-        let mut data = pm.take();
-        if silhouette {
-            let b = theme::BROWN;
-            for p in data.as_chunks_mut::<4>().0 {
-                let a = u32::from(p[3]);
-                p[0] = (u32::from(b.r()) * a / 255) as u8;
-                p[1] = (u32::from(b.g()) * a / 255) as u8;
-                p[2] = (u32::from(b.b()) * a / 255) as u8;
-            }
-        }
-        ColorImage::from_rgba_premultiplied(size, &data)
+        ColorImage::from_rgba_premultiplied(size, &pm.take())
     }
 
-    fn texture(&mut self, ctx: &Context, img: Img, w: u32, h: u32, silhouette: bool) -> egui::TextureId {
-        let key = (img, w, h, silhouette);
+    fn texture(&mut self, ctx: &Context, img: Img, w: u32, h: u32) -> egui::TextureId {
+        let key = (img, w, h);
         if !self.cache.contains_key(&key) {
-            let image = self.raster(img, w, h, silhouette);
-            let name = format!("quack-{img:?}-{w}x{h}-{silhouette}");
+            let image = self.raster(img, w, h);
+            let name = format!("quack-{img:?}-{w}x{h}");
             self.cache.insert(key, ctx.load_texture(name, image, TextureOptions::LINEAR));
         }
         self.cache[&key].id()
     }
 
     /// Draw `img` fitted into `rect`, sharp at the current pixels_per_point.
-    pub fn paint(&mut self, ui: &Ui, img: Img, rect: Rect, shadow: bool) {
-        self.paint_ex(ui, img, rect, shadow, false, 1.0);
+    pub fn paint(&mut self, ui: &Ui, img: Img, rect: Rect) {
+        self.paint_ex(ui, img, rect, false, 1.0);
     }
 
     /// [`Art::paint`] with the texture mirrored left to right (`mirror`) and
     /// faded (`alpha` 0..1). Mirroring flips the UVs; the art is not redrawn.
-    pub fn paint_ex(&mut self, ui: &Ui, img: Img, rect: Rect, shadow: bool, mirror: bool, alpha: f32) {
+    pub fn paint_ex(&mut self, ui: &Ui, img: Img, rect: Rect, mirror: bool, alpha: f32) {
         if alpha <= 0.0 {
             return;
         }
@@ -106,11 +91,7 @@ impl Art {
         let (u0, u1) = crate::logic::mirror_uv(mirror);
         let uv = Rect::from_min_max(egui::pos2(u0, 0.0), egui::pos2(u1, 1.0));
         let tint = Color32::WHITE.gamma_multiply(alpha.min(1.0));
-        if shadow {
-            let id = self.texture(ctx, img, w, h, true);
-            ui.painter().image(id, rect.translate(Vec2::splat(3.0)), uv, tint);
-        }
-        let id = self.texture(ctx, img, w, h, false);
+        let id = self.texture(ctx, img, w, h);
         ui.painter().image(id, rect, uv, tint);
     }
 }
@@ -124,7 +105,7 @@ mod tests {
         let art = Art::new();
         for f in [Face::Open, Face::Think, Face::Happy, Face::Worried, Face::Sleep, Face::Wink] {
             for img in [Img::Face(f), Img::Mark, Img::Hero, Img::Peek(f)] {
-                let im = art.raster(img, 96, 96, false);
+                let im = art.raster(img, 96, 96);
                 let opaque = im.pixels().iter().filter(|p| p.a() > 0).count();
                 assert!(opaque > 96 * 96 / 4, "{img:?} rendered {opaque} px");
                 // Corners stay transparent: the art is fitted, not stretched.
@@ -132,10 +113,8 @@ mod tests {
             }
         }
         // The peek art is 180x292: fitted into a 72x116 dock window it fills it.
-        let peek = art.raster(Img::Peek(Face::Open), 72, 116, false);
+        let peek = art.raster(Img::Peek(Face::Open), 72, 116);
         assert_eq!(peek.resolution(), [72, 116]);
         assert!(peek.pixels().iter().filter(|p| p.a() > 0).count() > 72 * 116 / 4);
-        let sil = art.raster(Img::Face(Face::Open), 64, 64, true);
-        assert!(sil.pixels().iter().all(|p| p.a() == 0 || (p.r(), p.g(), p.b()) == (0x3A, 0x26, 0x22) || p.a() < 255));
     }
 }

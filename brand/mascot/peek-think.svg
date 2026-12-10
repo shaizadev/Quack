@@ -1,15 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="272 20 180 292" role="img" aria-label="Quack peeking from the screen edge, tests running"><title>Quack peeking from the screen edge, tests running</title><defs><clipPath id="cHead"><circle cx="400" cy="172" r="108"/></clipPath><clipPath id="cBody"><path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z"/></clipPath></defs><g stroke="#3A2622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><clipPath id="cEdge"><rect x="0" y="0" width="452" height="600"/></clipPath><g clip-path="url(#cEdge)"><g transform="rotate(-12 452 172) translate(-14 6)"><g id="head">
-  <path d="M390 70C378 44 400 36 408 58C414 40 436 46 422 70" fill="#FFD43B"/>
-  <circle cx="400" cy="172" r="108" fill="#FFD43B"/>
-  <g clip-path="url(#cHead)" stroke="none"><circle cx="470" cy="210" r="96" fill="#F2B70F"/><circle cx="420" cy="188" r="104" fill="#FFD43B"/><ellipse cx="370" cy="100" rx="34" ry="16" fill="#FFF0A0" opacity=".8"/></g>
-  <circle cx="400" cy="172" r="108" fill="none"/>
-  <g stroke="none"><ellipse cx="328" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/><ellipse cx="472" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/></g>
-  <g transform="translate(-9 2)"><g stroke="none"><ellipse cx="362" cy="176" rx="10" ry="12.5" fill="#3A2622"/><circle cx="365" cy="171" r="3.8" fill="#fff"/><ellipse cx="450" cy="176" rx="10" ry="12.5" fill="#3A2622"/><circle cx="453" cy="171" r="3.8" fill="#fff"/></g></g>
-  <g fill="none" stroke-width="7"><circle cx="354" cy="180" r="36"/><circle cx="446" cy="180" r="36"/><path d="M390 176q10-8 20 0M318 176L296 168M482 176L504 168"/></g>
-  <g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><path d="M330 166a26 26 0 0 1 16-18"/><path d="M422 166a26 26 0 0 1 16-18"/></g>
-  <path d="M382 222C390 240 410 240 418 222" fill="#DE6410"/>
-  <path d="M366 212C364 196 436 196 434 212C432 226 416 230 400 230C384 230 368 226 366 212Z" fill="#FF8A1F"/>
-  <path d="M378 206q10-4 20-2" stroke="#fff" stroke-width="4" fill="none" opacity=".75"/>
-  <g stroke="none" fill="#3A2622"><circle cx="392" cy="210" r="2.4"/><circle cx="408" cy="210" r="2.4"/></g>
-  
-</g></g></g><path d="M460 252c-22-6-36 6-30 20 5 11 22 11 30 4" fill="#FFD43B"/><path d="M460 84c-20-8-34 2-30 16 4 11 20 12 30 6" fill="#FFD43B"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 66 182 293" role="img" aria-label="Quack peeking from the screen edge, running"><title>Quack peeking from the screen edge, running</title><defs><clipPath id="edge"><rect x="0" y="0" width="252" height="600"/></clipPath></defs><g clip-path="url(#edge)"><g transform="rotate(-12 252 230) translate(-22 4)"><g transform="rotate(-4 200 340)"><ellipse cx="112" cy="258" rx="24" ry="42" transform="rotate(0 112 258)" fill="#F0A90F"/>
+<rect x="150" y="326" width="42" height="20" rx="10" fill="#F2711C"/><rect x="208" y="326" width="42" height="20" rx="10" fill="#F2711C"/>
+<path d="M196 130c-8-22 8-30 16-18" fill="none" stroke="#FFC72C" stroke-width="12" stroke-linecap="round"/>
+<rect x="110" y="122" width="180" height="210" rx="68" fill="#FFC72C"/>
+<g fill="#fff" fill-opacity=".55" stroke="#181617" stroke-width="9" stroke-linejoin="round"><path d="M98 210.9Q98 184 127.5 178.6L166.5 171.4Q196 166 196 196L196 210Q196 240 166 240L128 240Q98 240 98 213.1Z"/><path d="M204 182Q204 152 234 152L272 152Q302 152 302 182L302 214Q302 244 272 244L234 244Q204 244 204 214Z"/></g>
+<path d="M196 182q4-5 8 0" fill="none" stroke="#181617" stroke-width="7" stroke-linecap="round"/>
+<circle cx="148" cy="209" r="21" fill="#181617"/><circle cx="156" cy="201" r="6.7" fill="#fff"/><circle cx="240" cy="195" r="27" fill="#181617"/><circle cx="250.3" cy="184.7" r="8.6" fill="#fff"/>
+<rect x="176" y="228" width="48" height="22" rx="11" fill="#F2711C"/><rect x="186" y="243" width="28" height="14" rx="7" fill="#D2551A"/>
+<g fill="#181617" stroke="#181617" stroke-width="6" stroke-linejoin="round"><path d="M200 290L166 276v28z"/><path d="M200 290L234 276v28z"/></g>
+<rect x="190" y="281" width="20" height="18" rx="6" fill="#3A3634"/>
+<ellipse cx="240" cy="278" rx="18" ry="30" transform="rotate(-62 240 278)" fill="#F0A90F"/></g></g></g><ellipse cx="252" cy="232" rx="14" ry="24" fill="#F0A90F"/></svg>

@@ -1,0 +1,5 @@
+module quack_ffiFFI {
+    header "quack_ffiFFI.h"
+    link "quack_ffi"
+    export *
+}

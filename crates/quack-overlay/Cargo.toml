@@ -8,3 +8,10 @@ eframe = { version = "0.38.0", features = ["persistence"] }
 quack-core = { version = "0.1.0", path = "../quack-core" }
 resvg = { version = "0.45", default-features = false, features = ["text"] }
 rfd = "0.18.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[target.'cfg(windows)'.dependencies]
+# Already in the tree through winit; used for the monitor work area when snapping.
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }

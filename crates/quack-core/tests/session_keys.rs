@@ -347,7 +347,8 @@ fn store_path_per_worksheet() {
     assert_ne!(store_path_for(src, Some(&long)), store_path_for(src, Some(&"x".repeat(301))));
 }
 
-#[cfg(unix)]
+// macOS (APFS) refuses file names that are not UTF-8, so such a sheet cannot exist there.
+#[cfg(all(unix, not(target_os = "macos")))]
 #[test]
 fn store_path_keeps_non_utf8_file_names() {
     use std::os::unix::ffi::{OsStrExt, OsStringExt};

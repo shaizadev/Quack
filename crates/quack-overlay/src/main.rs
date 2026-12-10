@@ -1,11 +1,14 @@
 mod app;
 mod art;
+mod card;
 mod logic;
+mod main_window;
 mod runner;
 mod screens;
 mod setup;
 mod theme;
 mod widgets;
+mod window;
 
 use eframe::egui;
 
@@ -16,8 +19,8 @@ fn main() -> eframe::Result {
     // `--setup DIR` opens the setup screens for that folder.
     let setup_dir = args.iter().position(|a| a == "--setup").and_then(|i| args.get(i + 1)).map(std::path::PathBuf::from);
     let viewport = egui::ViewportBuilder::default()
-        .with_inner_size([420.0, 680.0])
-        .with_min_inner_size([320.0, 360.0])
+        .with_inner_size(app::QuackApp::FULL_SIZE)
+        .with_min_inner_size(app::QuackApp::MIN_SIZE)
         .with_decorations(false)
         .with_transparent(true)
         .with_always_on_top()

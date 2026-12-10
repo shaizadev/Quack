@@ -1,9 +1,11 @@
 Fonts bundled in this directory:
 
-- Fredoka (fredoka-500.ttf, fredoka-600.ttf)
+- Nunito (nunito-900.ttf)
 - Nunito Sans (nunito-sans-400.ttf, nunito-sans-700.ttf, nunito-sans-800.ttf)
 
 Both families are licensed under the SIL Open Font License, Version 1.1
-(https://openfontlicense.org). Copyright remains with their respective
-authors (the Fredoka Project Authors; the Nunito Sans Project Authors).
-The fonts are redistributed unmodified.
+(https://openfontlicense.org). Copyright 2014 The Nunito Project Authors
+(https://github.com/googlefonts/nunito); the Nunito Sans Project Authors.
+Nunito Sans is redistributed unmodified. nunito-900.ttf is the weight 900
+(Black) instance of the Nunito variable font, cut with fontTools; it keeps
+the family name "Nunito", which is not a Reserved Font Name.

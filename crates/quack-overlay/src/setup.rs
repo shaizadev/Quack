@@ -2,7 +2,7 @@
 //! `.quack/project.toml`. State and the screens; the rules live in `logic`.
 use std::path::{Path, PathBuf};
 
-use eframe::egui::{self, Color32, CornerRadius, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
+use eframe::egui::{self, CornerRadius, RichText, Sense, Ui, Vec2};
 use quack_core::{apply_overrides, detect, Detection, Environment, LoadedProject, Playwright, Project, Schema, Sheet, Suite, WindowMatch};
 
 use crate::art::{Art, Img};
@@ -189,13 +189,12 @@ fn step_header(ui: &mut Ui, step: Step) {
         for s in Step::ALL {
             let (r, _) = ui.allocate_exact_size(Vec2::new(26.0, 10.0), Sense::hover());
             let on = s.number() <= step.number();
-            ui.painter().rect_filled(r, CornerRadius::same(5), if on { theme::DUCK } else { Color32::WHITE });
-            ui.painter().rect_stroke(r, CornerRadius::same(5), Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
+            ui.painter().rect_filled(r, CornerRadius::same(5), if on { theme::INK } else { theme::FOG });
         }
     });
     ui.add_space(2.0);
     ui.label(RichText::new(format!("Step {} of {}", step.number(), Step::ALL.len())).font(theme::nunito_xb(12.5)).color(theme::MUTED));
-    ui.label(RichText::new(step.label()).font(theme::fredoka(22.0)));
+    ui.label(RichText::new(step.label()).font(theme::display(22.0)));
 }
 
 fn mono_line(ui: &mut Ui, text: &str) {
@@ -256,7 +255,7 @@ pub fn show(ui: &mut Ui, w: &mut Wizard, art: &mut Art) -> Outcome {
 fn repo_step(ui: &mut Ui, w: &mut Wizard, art: &mut Art) {
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(Vec2::splat(64.0), Sense::hover());
-        art.paint(ui, Img::Face(Face::Open), r, false);
+        art.paint(ui, Img::Face(Face::Open), r);
         ui.vertical(|ui| {
             widgets::muted(ui, "Choose the folder of the repo you test. Quack reads it, and writes only .quack/project.toml.");
             if widgets::button(ui, if w.det.is_some() { "Choose another folder\u{2026}" } else { "Choose folder\u{2026}" }, w.det.is_none()).clicked()
@@ -314,14 +313,14 @@ fn columns_step(ui: &mut Ui, w: &mut Wizard) {
     for (si, d) in w.drafts.iter_mut().enumerate() {
         ui.add_space(8.0);
         egui::Frame::new()
-            .fill(Color32::WHITE)
-            .stroke(Stroke::new(2.0, theme::BROWN))
+            .fill(theme::FOG)
+            
             .corner_radius(CornerRadius::same(14))
             .inner_margin(egui::Margin::symmetric(12, 10))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.spacing_mut().item_spacing.y = 6.0;
-                ui.label(RichText::new(&d.suite.name).font(theme::fredoka(17.0)));
+                ui.label(RichText::new(&d.suite.name).font(theme::display(17.0)));
                 mono_line(ui, &short(&d.sheet, 56));
                 let names: Vec<String> = d.schema.columns.iter().map(|c| c.name.clone()).collect();
                 let mut new_id: Option<Option<String>> = None;

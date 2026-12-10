@@ -15,6 +15,8 @@
 
 mod import;
 mod project;
+pub mod results;
+pub mod create;
 mod run;
 mod schema;
 mod session;
@@ -71,20 +73,8 @@ impl Sheet {
 pub fn store_path_for(source: &Path, sheet_name: Option<&str>) -> PathBuf {
     let mut name: OsString = source.file_name().map_or_else(|| "quack".into(), |n| n.to_os_string());
     if let Some(sheet) = sheet_name {
-        let mut safe: String = sheet
-            .chars()
-            .take(48)
-            .map(|c| if c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ' ') { c } else { '_' })
-            .collect();
-        if safe != sheet || safe.is_empty() {
-            let mut h: u32 = 0x811c9dc5;
-            for b in sheet.bytes() {
-                h = (h ^ u32::from(b)).wrapping_mul(0x01000193);
-            }
-            safe.push_str(&format!("~{h:08x}"));
-        }
         name.push(".");
-        name.push(safe);
+        name.push(results::safe_sheet_name(sheet));
     }
     name.push(".quack.db");
     source.with_file_name(name)
