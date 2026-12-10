@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Quack brand bible</title>
+<meta name="claude:search" content="A brand bible proposal for Quack, a QA overlay with a rubber duck mascot. It sets out the logo, a flat rounded-square duck whose glasses change shape with its mood, six state faces, the colour palette with hex values, the type system and voice rules. Fog-grey ground, near-black ink, duck yellow and bill orange in a flat outline-free cartoon style.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&family=Fredoka:wght@600;700&family=Baloo+2:wght@700;800&family=M+PLUS+Rounded+1c:wght@700;800&family=Rubik:wght@700;800&family=Sniglet:wght@800&family=Nunito+Sans:opsz,wght@6..12,400;6..12,700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday product brand, playful but tidy, like a toy maker's style sheet
+   IDEA a printed brand bible for a rubber duck whose glasses do the acting
+   PICTURE the flat Quack, large, glasses reshaping with each mood; faces, logo and icon drawn from one SVG function
+   COLOUR fog #ECEBEA ground, ink #181617, duck #FFC72C, bill #F2711C
+   TYPE Nunito 900 tight for display, Nunito Sans for text, JetBrains Mono for code
+   LAYOUT hero: title left, duck right; full-width bands; phone stacks duck, title, notes */
+:root{color-scheme:light dark;--display:Nunito,ui-rounded,system-ui,sans-serif;--dw:900;--dw2:800;--dt:-.03em;--bg:light-dark(#ECEBEA,#151413);--card:light-dark(#FFFFFF,#201E1D);--ink:light-dark(#181617,#F2F0EE);--mute:light-dark(#5E5A58,#ADA8A4);--line:light-dark(#DDDAD8,#33302E);--shadow:light-dark(#D6D4D2,#0B0A0A);--frame:#181617;--duck:#FFC72C;--duck2:#F0A90F;--bill:#F2711C;--bill2:#D2551A;--knot:#3A3634;--pill:light-dark(#181617,#F2F0EE);--pillink:light-dark(#FFFFFF,#181617)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.disp{font-family:var(--display);font-weight:var(--dw);letter-spacing:var(--dt);line-height:1.05;margin:0}
+h1{font-size:clamp(40px,6vw,62px);text-wrap:balance}
+h2{font-size:clamp(30px,4vw,44px);margin-bottom:10px;text-wrap:balance}
+h3{font-size:20px;letter-spacing:-.02em;margin-bottom:6px}
+p{margin:0 0 12px;max-width:62ch}
+.band{padding:clamp(32px,5vw,72px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{font-size:18px;color:var(--mute)}
+.white{background:var(--card)}
+nav{display:flex;gap:10px;align-items:center;padding:14px max(5vw,16px);flex-wrap:wrap}
+nav .links{display:flex;gap:6px;overflow-x:auto;margin-left:auto}
+nav .links a{flex:none;color:var(--ink);text-decoration:none;font-weight:700;padding:10px 14px;border-radius:14px}
+nav .links a:hover,nav .links a:focus-visible{background:var(--card);outline:none}
+.brand{display:flex;align-items:center;gap:8px;font:var(--dw) 26px/1 var(--display);letter-spacing:-.04em}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero .fig{aspect-ratio:1/1;max-height:560px}
+.hero svg{width:100%;height:100%}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:14px;background:var(--pill);color:var(--pillink);font:var(--dw2) 16px var(--display);border:0;cursor:pointer;text-decoration:none}
+.btn.ghost{background:var(--card);color:var(--ink)}
+.btn.duck{background:var(--duck);color:#181617}
+.btn:focus-visible{outline:3px solid var(--bill);outline-offset:3px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.moods{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.moods button{min-height:40px;padding:0 14px;border-radius:12px;border:0;background:var(--card);color:var(--ink);font:var(--dw2) 15px var(--display);cursor:pointer}
+.moods button[aria-pressed=true]{background:var(--pill);color:var(--pillink)}
+.moods button:focus-visible{outline:3px solid var(--bill);outline-offset:2px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.card{background:var(--card);border-radius:24px;padding:22px}
+.white .card{background:var(--bg)}
+.tile{border-radius:24px;display:grid;place-items:center;padding:24px;min-height:200px}
+.faces{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.face{text-align:center}
+.face svg{width:100%;max-width:150px;height:auto}
+.face b{display:block;font:var(--dw) 18px var(--display);letter-spacing:-.02em}
+.face span{color:var(--mute);font-size:14px}
+.sw{border-radius:20px;padding:18px;min-height:150px;display:flex;flex-direction:column;justify-content:flex-end}
+.sw b{font:var(--dw) 20px var(--display);letter-spacing:-.02em}
+.sw code{font:500 13px "JetBrains Mono",monospace}
+.sw small{font-size:13px;opacity:.85}
+.swatches{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.status{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.status span{color:#fff;font:var(--dw2) 15px var(--display);padding:8px 16px;border-radius:12px}
+.spec{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:baseline;border-top:1px solid var(--line);padding:16px 0}
+.spec .m{color:var(--mute);font-size:14px;white-space:nowrap}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:var(--dw) 16px var(--display);letter-spacing:-.01em}
+.scroll{overflow-x:auto}
+.two{display:grid;gap:clamp(20px,4vw,48px);grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.overlay{background:var(--card);border-radius:24px;padding:18px;box-shadow:0 14px 0 -6px var(--shadow);max-width:360px;margin:0 auto;width:100%}
+.ov-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ov-top b{font:var(--dw) 22px var(--display);letter-spacing:-.03em}
+.ov-top span{margin-left:auto;color:var(--mute);font-size:14px;white-space:nowrap}
+.choice{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px}
+.choice button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--bg);color:var(--ink);font:var(--dw2) 15px var(--display);cursor:pointer}
+.choice button:focus-visible{outline:3px solid var(--bill);outline-offset:2px}
+.fonts{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin-top:22px}
+.fopt{background:var(--bg);border-radius:24px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.fopt .fs{font-size:44px;line-height:1.05;display:flex;align-items:center;gap:10px}
+.fopt .fh{font-size:26px;line-height:1.1}
+.fopt .fn{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.fopt .fn b{font-size:17px}
+.fopt .fn span{color:var(--mute);font-size:14px}
+.fopt p{margin:0;color:var(--mute);font-size:15px;flex:1}
+.fopt button{align-self:flex-start;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--card);color:var(--ink);font:800 15px "Nunito Sans",sans-serif;cursor:pointer}
+.fopt button[aria-pressed=true]{background:var(--pill);color:var(--pillink)}
+.fopt button:focus-visible{outline:3px solid var(--bill);outline-offset:2px}
+.dd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-radius:20px;overflow:hidden}
+.dd div{padding:16px}
+.dd .do{background:#DDF1E4;color:#103D22}
+.dd .dont{background:#FBE1D8;color:#5A1E0B}
+.dd b{display:block;font:var(--dw) 16px var(--display);margin-bottom:6px}
+footer{padding:28px max(5vw,16px);color:var(--mute);font-size:14px}
+@media(max-width:760px){.hero,.two{grid-template-columns:minmax(0,1fr)}.hero .fig{max-height:380px;order:-1}.dd{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.bob{animation:bob 2s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-7px)}}}
+</style>
+</head>
+<body>
+<nav>
+  <span class="brand" id="navmark">quack</span>
+  <div class="links scroll"><a href="#logo">Logo</a><a href="#mascot">Mascot</a><a href="#colour">Colour</a><a href="#type">Type</a><a href="#fonts">Fonts</a><a href="#ui">UI</a><a href="#voice">Voice</a><a href="#rollout">Rollout</a></div>
+</nav>
+
+<section class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>A rubber duck that checks your tests.</h1>
+      <p class="lead" style="margin-top:16px">A brand proposal for Quack, the QA overlay. It keeps the duck and the calm testing-buddy voice, and moves the art from a brown-outlined sticker to flat, outline-free shapes on a fog-grey ground.</p>
+      <p class="lead">Quack has no eyebrows. The glasses do the acting: rounded squares at rest, they squint, tilt and squash with every mood.</p>
+      <div class="moods" id="moods" aria-label="Try a mood"></div>
+    </div>
+    <div class="fig" id="hero" aria-label="Quack, the flat yellow duck mascot with glasses and a black bow tie"></div>
+  </div>
+</section>
+
+<section class="band white" id="logo">
+  <div class="wrap">
+    <h2>The logo is Quack's face in a rounded square.</h2>
+    <p class="lead">Mark: Quack's head, cropped to a rounded square, in its resting glasses. Wordmark: lowercase "quack" in Nunito 900 at -4% tracking. They lock up side by side; the mark leads at small sizes and as the app icon. The logo never changes mood.</p>
+    <div class="grid" style="margin-top:22px">
+      <div class="tile" style="background:var(--bg)"><div class="brand" style="font-size:56px;gap:14px" id="lockup">quack</div></div>
+      <div class="tile" style="background:#181617;color:#fff"><div class="brand" style="font-size:56px;gap:14px" id="lockdark">quack</div></div>
+      <div class="tile" style="background:var(--duck);color:#181617"><div id="icon"></div></div>
+    </div>
+    <div class="grid" style="margin-top:16px">
+      <div class="card"><h3>Clear space</h3><p>Keep one lens width free on every side of the lockup.</p></div>
+      <div class="card"><h3>Smallest size</h3><p>Mark 16px, lockup 80px wide. Below 24px the mark drops the eye catchlights.</p></div>
+      <div class="card"><h3>Never</h3><p>Outline the mark, give the logo a mood, recolour the duck, stretch the square or set the wordmark in capitals.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="mascot">
+  <div class="wrap">
+    <h2>The glasses and wings do the acting.</h2>
+    <div class="two">
+      <div>
+        <p class="lead">Quack has no brows, so its mood shows in the shape of the lenses. At rest they are rounded squares, the shape the logo and buttons share. For every other mood the corners move, and the eyes follow.</p>
+        <table>
+          <tr><th>Mood</th><th>Lens shape</th><th>Body</th></tr>
+          <tr><td>Idle</td><td>Rounded squares, level. The resting shape.</td><td>Wings at its sides.</td></tr>
+          <tr><td>Running</td><td>One lens squints with a slanted top; eyes look up and to the side.</td><td>Leans back, one wing on its chin, thought dots.</td></tr>
+          <tr><td>All passed</td><td>Both tops drop and round off into smiles; eyes become happy arcs.</td><td>Hops up, both wings in the air, sparkles.</td></tr>
+          <tr><td>Failed</td><td>Inner corners lift, outer corners sag; the eyes shrink.</td><td>Both wings pressed to the sides of its head, a sweat drop.</td></tr>
+          <tr><td>Paused</td><td>Both lenses flatten into low slots; eyes are closed curves.</td><td>Leans to one side, wings down, two z's.</td></tr>
+          <tr><td>Results written</td><td>The winking lens squashes flat; the other stays round.</td><td>Waves one wing, one sparkle.</td></tr>
+        </table>
+        <p style="margin-top:14px;color:var(--mute)">Rules: the frame is always ink and always the same thickness. Only the four corners move; never add points, spikes or teeth. Eyes always sit inside the lens. Wings stay the same oval in every pose; they only move and turn. Extras (dots, sparkles, z's, a sweat drop) use ink, white or duck shade, never a new colour.</p>
+      </div>
+      <div class="card"><div class="faces" id="faces"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band white" id="colour">
+  <div class="wrap">
+    <h2>Fog, ink and one yellow duck.</h2>
+    <p class="lead">The ground is a warm light grey and the only loud colour belongs to the character. Yellow and orange are never text. Status colours always appear with a word.</p>
+    <div class="swatches" id="swatches" style="margin-top:20px"></div>
+    <div class="status" id="statuses"></div>
+  </div>
+</section>
+
+<section class="band" id="type">
+  <div class="wrap two">
+    <div>
+      <h2>Chunky, rounded, tight.</h2>
+      <p class="lead">Display is Nunito Black with tight tracking: friendly but grown-up. Six alternatives are compared below; pick one and the whole page switches to it. Text stays Nunito Sans, which the overlay already ships. All three faces are under the SIL Open Font License.</p>
+    </div>
+    <div>
+      <div class="spec"><span class="disp" style="font-size:50px">Every row, checked.</span><span class="m"><span class="dn">Nunito 900</span> · 50/1.05 · -3%</span></div>
+      <div class="spec"><span class="disp" style="font-size:28px;letter-spacing:-.02em">TC-104 · Checkout tax</span><span class="m"><span class="dn">Nunito 900</span> · 28 · row ID</span></div>
+      <div class="spec"><span style="font-size:17px">Tax was $1.60, expected $1.44. Two edits have no row any more; their results are kept.</span><span class="m">Nunito Sans 400 · 17</span></div>
+      <div class="spec"><span style="font-weight:700;font-size:14px">Expected result</span><span class="m">Nunito Sans 700 · 14 · label</span></div>
+      <div class="spec"><code style="font:500 14px 'JetBrains Mono',monospace">quack run start --suite checkout</code><span class="m">JetBrains Mono 500 · 14</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="band white" id="fonts">
+  <div class="wrap">
+    <h2>Display font options.</h2>
+    <p class="lead">All six are rounded or soft, free under the SIL Open Font License and on Google Fonts, so they can be bundled in the overlay. Body text stays Nunito Sans with any of them. Press "Try on page" to set every heading, button and the wordmark in that font.</p>
+    <div class="fonts" id="fontopts"></div>
+  </div>
+</section>
+
+<section class="band" id="ui">
+  <div class="wrap two">
+    <div>
+      <h2>Rounded squares, like the glasses.</h2>
+      <p class="lead">Controls share the resting lens shape. The overlay is a white card with one soft floor shadow, the same shadow the duck stands on. Primary actions are ink; duck yellow marks the one action that matters most, such as Write results.</p>
+      <table>
+        <tr><th>Token</th><th>Value</th></tr>
+        <tr><td>radius-card</td><td>24px</td></tr>
+        <tr><td>radius-control</td><td>14px (32% of a 44px control)</td></tr>
+        <tr><td>shadow-floor</td><td>0 14px 0 -6px fog shadow</td></tr>
+        <tr><td>Borders</td><td>None. Hairlines only inside tables.</td></tr>
+        <tr><td>Focus</td><td>3px bill-orange ring, 2px offset</td></tr>
+      </table>
+    </div>
+    <div style="background:var(--bg);border-radius:24px;padding:clamp(18px,3vw,36px)">
+      <div class="overlay">
+        <div class="ov-top"><span id="ovduck"></span><b>TC-104</b><span>4 of 12</span></div>
+        <div style="font-weight:700">Apply a promo code at checkout</div>
+        <div style="color:var(--mute);font-size:15px">Expected: total drops by 10% and tax is recalculated.</div>
+        <div class="choice" id="choice"><button type="button" aria-pressed="true" data-c="#1F8A4C" data-f="happy">Pass</button><button type="button" aria-pressed="false" data-c="#D2401A" data-f="worried">Fail</button><button type="button" aria-pressed="false" data-c="#6A55C9" data-f="think">Blocked</button><button type="button" aria-pressed="false" data-c="#6E6A67" data-f="sleep">Skip</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button">Next (J)</button><button class="btn duck" type="button">Write results</button></div>
+      </div>
+      <p style="margin:14px auto 0;max-width:360px;color:var(--mute);font-size:14px">The small duck in the overlay takes the mood of the selected result.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band white" id="voice">
+  <div class="wrap">
+    <h2>Name the thing. Say what to do next.</h2>
+    <p class="lead">Quack is a calm, slightly nerdy testing buddy. Marketing headlines can be short and playful. Inside the product: plain sentences, buttons start with a verb, and no jokes in errors.</p>
+    <div class="grid" style="margin-top:18px">
+      <div class="card"><h3>Headlines</h3><p>Explain it to the duck.<br>Every row, checked.<br>Your test sheet, on top.<br>Found it. Filed it.</p></div>
+      <div class="dd"><div class="do"><b>Do</b>This sheet is open in another Quack window.</div><div class="dont"><b>Don't</b>Quack-tastrophe! Database locked 🦆</div></div>
+      <div class="dd"><div class="do"><b>Do</b>No ID column: results follow row order, so don't re-sort.</div><div class="dont"><b>Don't</b>Warning: RowKeyStrategy::Position</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rollout">
+  <div class="wrap">
+    <h2>What changes in the repo.</h2>
+    <div class="scroll"><table>
+      <tr><th>Area</th><th>Today</th><th>Proposed</th><th>File</th></tr>
+      <tr><td>Style</td><td>Sticker: brown outline, hard offset shadow</td><td>Flat, no outline, soft floor shadow</td><td>brand/system/project/README.md</td></tr>
+      <tr><td>Mascot</td><td>Round head over pear body, round glasses, bow tie</td><td>One rounded-square body, glasses that change shape per mood, bigger eyes, ink bow tie</td><td>brand/tools/make_mascot.py</td></tr>
+      <tr><td>Ground</td><td>Cream #FFFDF7, panel #FFF4D2</td><td>Fog #ECEBEA, card white</td><td>tokens.json</td></tr>
+      <tr><td>Ink</td><td>Brown #2E211D</td><td>Near-black #181617</td><td>tokens.json</td></tr>
+      <tr><td>Duck</td><td>#FFD43B</td><td>#FFC72C (warmer, holds on white)</td><td>tokens.json</td></tr>
+      <tr><td>Display type</td><td>Fredoka 600</td><td>Nunito 900, -3% tracking</td><td>quack-overlay/assets/fonts</td></tr>
+      <tr><td>Controls</td><td>Outlined, sticker shadow</td><td>Rounded squares (14px), ink or duck fill</td><td>components/Button</td></tr>
+      <tr><td>Dark mode</td><td>Navy "night pond"</td><td>Warm charcoal #151413; overlay card stays white</td><td>tokens.json</td></tr>
+    </table></div>
+  </div>
+</section>
+<footer>Proposal, December 2026. Hex values are proposals to check for contrast before they replace tokens.json.</footer>
+
+<script>
+{
+const faces={open:"Idle",think:"Running",happy:"All passed",worried:"Failed",sleep:"Paused",wink:"Results written"};
+// Each lens is four corners [tl,tr,br,bl], drawn with rounded corners. Left lens; the inner edge is x=196.
+const B={tl:[98,152],tr:[196,152],br:[196,244],bl:[98,244]};
+const lensL={
+  open:[B.tl,B.tr,B.br,B.bl],
+  think:[[98,184],[196,166],[196,240],[98,240]],
+  happy:[[98,184],[196,184],[196,244],[98,244]],
+  worried:[[98,188],[196,142],[196,240],[98,232]],
+  sleep:[[98,194],[196,194],[196,238],[98,238]],
+  wink:[B.tl,B.tr,B.br,B.bl]
+};
+const lensR={
+  think:[[204,152],[302,152],[302,244],[204,244]],
+  wink:[[204,194],[302,190],[302,236],[204,236]]
+};
+const mirror=p=>[[400-p[1][0],p[1][1]],[400-p[0][0],p[0][1]],[400-p[3][0],p[3][1]],[400-p[2][0],p[2][1]]];
+const rpath=(pts,r)=>{
+  const n=pts.length;let d="";
+  for(let i=0;i<n;i++){
+    const P=pts[i],A=pts[(i+n-1)%n],C=pts[(i+1)%n];
+    const ta=Math.min(r/Math.hypot(A[0]-P[0],A[1]-P[1]),.48),tc=Math.min(r/Math.hypot(C[0]-P[0],C[1]-P[1]),.48);
+    const s=[P[0]+(A[0]-P[0])*ta,P[1]+(A[1]-P[1])*ta],e=[P[0]+(C[0]-P[0])*tc,P[1]+(C[1]-P[1])*tc];
+    d+=`${i?"L":"M"}${s[0].toFixed(1)} ${s[1].toFixed(1)}Q${P[0]} ${P[1]} ${e[0].toFixed(1)} ${e[1].toFixed(1)}`;
+  }
+  return d+"Z";
+};
+const box=p=>{const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);return{cx:(Math.min(...xs)+Math.max(...xs))/2,top:Math.max(p[0][1],p[1][1]),bot:Math.min(p[2][1],p[3][1])}};
+const eye=(p,f,left)=>{
+  const b=box(p),inward=left?5:-5,cx=b.cx+inward,cy=(b.top+b.bot)/2+3;
+  const k=`stroke="#181617" stroke-width="8" stroke-linecap="round" fill="none"`;
+  if(f==="happy")return `<path d="M${cx-15} ${cy+6}q15-20 30 0" ${k}/>`;
+  if(f==="sleep")return `<path d="M${cx-15} ${cy-3}q15 13 30 0" ${k}/>`;
+  if(f==="wink"&&!left)return `<path d="M${cx-15} ${cy}h30" ${k}/>`;
+  const r=Math.min(27,(b.bot-b.top)/2-7)*(f==="worried"?.8:1);
+  const dx=f==="think"?(left?-4:-8):0,dy=f==="think"?-6:0;
+  const x=cx+dx,y=cy+dy;
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="#181617"/><circle cx="${x+r*.38}" cy="${y-r*.38}" r="${r*.32}" fill="#fff"/>`;
+};
+// Body poses: wings behind (back) or in front of the body (front), a body transform, and small extras.
+const w=(cx,cy,rot=0,rx=24,ry=42)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${cx} ${cy})" fill="var(--duck2)"/>`;
+const star=(x,y,r)=>`<path d="M${x} ${y-r}Q${x} ${y} ${x+r} ${y}Q${x} ${y} ${x} ${y+r}Q${x} ${y} ${x-r} ${y}Q${x} ${y} ${x} ${y-r}Z" fill="var(--duck2)"/>`;
+const poses={
+  open:{back:w(112,258)+w(288,258)},
+  think:{body:"rotate(-4 200 340)",back:w(112,258),front:w(240,278,-62,18,30),extra:'<g fill="var(--frame)"><circle cx="300" cy="134" r="5"/><circle cx="316" cy="116" r="7"/><circle cx="336" cy="96" r="9"/></g>'},
+  happy:{body:"translate(0 -12)",shadow:88,back:w(78,214,-58)+w(322,214,58),extra:star(66,128,14)+star(336,140,11)+star(318,96,8)},
+  worried:{front:w(96,204,14,20,38)+w(304,204,-14,20,38),extra:'<path d="M322 128q12 18 0 24q-12-6 0-24z" fill="#fff" stroke="var(--frame)" stroke-width="4" stroke-linejoin="round"/>'},
+  sleep:{body:"rotate(6 200 340)",back:w(116,264,8)+w(284,264,-8),extra:'<g fill="var(--frame)" font-family="Nunito,sans-serif" font-weight="900"><text x="292" y="118" font-size="30">z</text><text x="318" y="90" font-size="22">z</text></g>'},
+  wink:{back:w(288,258)+w(74,226,-64),extra:star(60,170,10)}
+};
+const duck=(f="open",cls="")=>{
+  const po=poses[f]||poses.open;
+  const pl=lensL[f],pr=lensR[f]||mirror(pl);
+  const bridgeY=Math.min(pl[1][1],pr[0][1])+30;
+  return `<svg viewBox="40 66 320 304" role="img" aria-label="Quack, ${faces[f]}">
+<ellipse cx="200" cy="352" rx="${po.shadow||108}" ry="12" fill="var(--shadow)"/>
+<g class="${cls}"><g transform="${po.body||""}">
+${po.back||""}
+<rect x="150" y="326" width="42" height="20" rx="10" fill="var(--bill)"/><rect x="208" y="326" width="42" height="20" rx="10" fill="var(--bill)"/>
+<path d="M196 130c-8-22 8-30 16-18" fill="none" stroke="var(--duck)" stroke-width="12" stroke-linecap="round"/>
+<rect x="110" y="122" width="180" height="210" rx="68" fill="var(--duck)"/>
+<g fill="#fff" fill-opacity=".55" stroke="var(--frame)" stroke-width="9" stroke-linejoin="round"><path d="${rpath(pl,30)}"/><path d="${rpath(pr,30)}"/></g>
+<path d="M196 ${bridgeY}q4-5 8 0" fill="none" stroke="var(--frame)" stroke-width="7" stroke-linecap="round"/>
+${eye(pl,f,true)}${eye(pr,f,false)}
+<rect x="176" y="228" width="48" height="22" rx="11" fill="var(--bill)"/><rect x="186" y="243" width="28" height="14" rx="7" fill="var(--bill2)"/>
+<g fill="var(--frame)" stroke="var(--frame)" stroke-width="6" stroke-linejoin="round"><path d="M200 290L166 276v28z"/><path d="M200 290L234 276v28z"/></g>
+<rect x="190" y="281" width="20" height="18" rx="6" fill="var(--knot)"/>
+${po.front||""}</g>${po.extra||""}</g></svg>`;
+};
+const mark=s=>`<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="30" fill="#FFC72C"/><g fill="#fff" fill-opacity=".55" stroke="#181617" stroke-width="5"><rect x="11" y="28" width="36" height="34" rx="11"/><rect x="53" y="28" width="36" height="34" rx="11"/></g><path d="M47 40q3-3 6 0" fill="none" stroke="#181617" stroke-width="4" stroke-linecap="round"/><circle cx="31" cy="46" r="10.5" fill="#181617"/><circle cx="69" cy="46" r="10.5" fill="#181617"/>${s>=24?'<circle cx="35" cy="42" r="3.4" fill="#fff"/><circle cx="73" cy="42" r="3.4" fill="#fff"/>':''}<rect x="39" y="58" width="22" height="11" rx="5.5" fill="#F2711C"/><rect x="43.5" y="65" width="13" height="7" rx="3.5" fill="#D2551A"/></svg>`;
+const hero=document.getElementById("hero"),moods=document.getElementById("moods");
+const setMood=f=>{hero.innerHTML=duck(f,"bob");moods.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.f===f?"true":"false"))};
+moods.innerHTML=Object.entries(faces).map(([k,v])=>`<button type="button" data-f="${k}" aria-pressed="false">${v}</button>`).join("");
+moods.addEventListener("click",e=>{const b=e.target.closest("button");if(b)setMood(b.dataset.f)});
+setMood("open");
+document.getElementById("navmark").insertAdjacentHTML("afterbegin",mark(32));
+document.getElementById("lockup").insertAdjacentHTML("afterbegin",mark(68));
+document.getElementById("lockdark").insertAdjacentHTML("afterbegin",mark(68));
+document.getElementById("icon").innerHTML=`<div style="display:flex;gap:18px;align-items:end;flex-wrap:wrap;justify-content:center">${mark(120)}${mark(56)}${mark(24)}${mark(16)}</div>`;
+document.getElementById("faces").innerHTML=Object.entries(faces).map(([k,v])=>`<div class="face">${duck(k)}<b>${v}</b><span>face-${k}</span></div>`).join("");
+const sw=[["Fog","#ECEBEA","#181617","Page ground"],["Card","#FFFFFF","#181617","Cards, overlay"],["Ink","#181617","#FFFFFF","Text, glasses, bow tie, buttons"],["Duck","#FFC72C","#181617","Mascot, key action"],["Duck shade","#F0A90F","#181617","Wings only"],["Bill","#F2711C","#181617","Bill, feet, focus"],["Night","#151413","#F2F0EE","Dark ground"]];
+document.getElementById("swatches").innerHTML=sw.map(([n,h,t,u])=>`<div class="sw" style="background:${h};color:${t};${h==="#FFFFFF"?"box-shadow:inset 0 0 0 1px #DDDAD8":""}"><b>${n}</b><code>${h}</code><small>${u}</small></div>`).join("");
+document.getElementById("statuses").innerHTML=[["Pass","#1F8A4C"],["Fail","#D2401A"],["Blocked","#6A55C9"],["Skip","#6E6A67"]].map(([n,c])=>`<span style="background:${c}">${n} <small style="font:500 12px 'JetBrains Mono',monospace;opacity:.9">${c}</small></span>`).join("");
+const fonts=[
+ ["Nunito Black","Nunito",900,800,"-.03em","Current pick. Rounded ends, tight and grown-up; holds up from the logo down to button labels. The same family Clucky's site falls back to."],
+ ["Fredoka","Fredoka",600,600,"-.01em","Quack's original, already bundled in the overlay. Softer and more toy-like; wide letters take more room in the small overlay."],
+ ["Baloo 2","'Baloo 2'",800,700,"-.02em","Chunky and bouncy, the most cartoon of the set. Great for the logo and big headlines, a bit busy in small UI."],
+ ["M PLUS Rounded 1c","'M PLUS Rounded 1c'",800,700,"-.02em","A rounded grotesque: the most technical-looking option. Reads like a dev tool that happens to be friendly."],
+ ["Rubik","Rubik",800,700,"-.02em","Only slightly rounded corners. Mature and very legible at small sizes; the least playful choice."],
+ ["Sniglet","Sniglet",800,800,"-.01em","Fat and goofy, maximum personality. Only one heavy weight; best kept to the logo and marketing."]
+];
+const fo=document.getElementById("fontopts");
+fo.innerHTML=fonts.map(([n,f,w,w2,t,d],i)=>`<div class="fopt" style="--display:${f},system-ui,sans-serif;--dw:${w};--dt:${t}"><div class="fn"><b>${n}</b><span>${w} · ${Math.round(parseFloat(t)*100)}% tracking</span></div><div class="fs disp">${mark(44)}quack</div><div class="fh disp">Every row, checked.<br>TC-104 failed.</div><p>${d}</p><button type="button" data-i="${i}" aria-pressed="${i===0}">Try on page</button></div>`).join("");
+fo.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const [n,f,w,w2,t]=fonts[b.dataset.i],r=document.documentElement.style;r.setProperty("--display",f+",system-ui,sans-serif");r.setProperty("--dw",w);r.setProperty("--dw2",w2);r.setProperty("--dt",t);document.querySelectorAll(".dn").forEach(x=>x.textContent=n+" "+w);fo.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"))});
+const ch=document.getElementById("choice"),ov=document.getElementById("ovduck");
+const paint=()=>ch.querySelectorAll("button").forEach(b=>{const on=b.getAttribute("aria-pressed")==="true";b.style.background=on?b.dataset.c:"";b.style.color=on?"#fff":"";if(on)ov.innerHTML=duck(b.dataset.f).replace("<svg ",'<svg width="40" height="42" ')});
+ch.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;ch.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));paint()});
+paint();
+}
+</script>
+</body>
+</html>
