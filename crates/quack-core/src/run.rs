@@ -117,7 +117,7 @@ pub fn summarize(session: &Session, result_column: Option<&str>) -> RunSummary {
             Some("fail" | "failed") => s.fail += 1,
             Some("blocked") => s.blocked += 1,
             Some("skip" | "skipped") => s.skip += 1,
-            Some(t) if !t.is_empty() => s.other += 1,
+            Some(t) if crate::results::status_of(t) != crate::results::Status::Empty => s.other += 1,
             _ if col.is_some() || untouched.contains(&r) => s.untouched += 1,
             _ => s.other += 1,
         }

@@ -127,7 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Open `url` in the floating card, over whatever is being tested.
     private func test(_ url: URL) {
-        model.open(url)
+        model.open(url, tab: mainState.tabs[url])
         restore()
     }
 
@@ -135,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         model.commit()
         panel.orderOut(nil)
         dock.orderOut(nil)
+        model.undocked()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -314,11 +315,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         dock.setFrame(f, display: false)
         panel.orderOut(nil)
+        model.docked()
         dock.orderFrontRegardless()
     }
 
     func restore() {
         dock?.orderOut(nil)
+        model.undocked()
         panel?.orderFrontRegardless()
     }
 

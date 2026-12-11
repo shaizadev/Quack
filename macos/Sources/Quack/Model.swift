@@ -37,7 +37,12 @@ final class SheetModel: ObservableObject {
     @Published private var texts: [UInt32: String] = [:]
     private var dirty = Set<UInt32>()
     private var url: URL?
+    /// The workbook tab that is open; nil for a CSV.
+    @Published private(set) var tab: String?
     private var bannerTimer: Timer?
+    @Published private(set) var dockings = 0
+    @Published private var asleep = false
+    private var sleepTimer: Timer?
 
     /// Set once a sheet opened; until then the main window starts with the tour.
     static let openedKey = "hasOpenedSheetV1"
@@ -55,18 +60,29 @@ final class SheetModel: ObservableObject {
     var canAddCases: Bool { url?.pathExtension.lowercased() == "csv" }
     /// Columns a test case is written in: ID and detail columns, not the ones testers fill.
     var caseFields: [Field] { fields.filter { if case .info = $0.kind { return true } else { return false } } }
-    var fileName: String { session?.fileName() ?? "" }
+    var fileName: String { (session?.fileName() ?? "") + (tab.map { " · \($0)" } ?? "") }
     var done: Int { statuses.filter { $0 != .empty }.count }
+
+    /// Progress in at most `max` bars, as `quack_core::results::bars`: each bar's first row and status.
+    func bars(max: Int) -> [(row: Int, status: RowStatus)] {
+        let n = statuses.count, m = min(n, max)
+        return (0..<m).map { i in
+            let rows = statuses[(i * n / m)..<((i + 1) * n / m)]
+            return (i * n / m, rows.contains(.fail) ? .fail : rows.contains(.empty) ? .empty : rows.first ?? .empty)
+        }
+    }
 
     // MARK: open
 
-    func open(_ target: URL) {
+    /// Open `wanted` of a workbook; without it the tab already open, else Quack's pick.
+    func open(_ target: URL, tab wanted: String? = nil) {
         commit()
-        let previous = url
+        let previous = url, previousTab = tab
+        let wanted = wanted ?? (previous == target ? tab : nil)
         // Drop the current session first so reopening the same sheet does not trip over our own lock.
         session = nil
         do {
-            load(try SheetSession.open(path: target.path, sheet: nil), url: target, keepRow: previous == target)
+            load(try SheetSession.open(path: target.path, sheet: wanted), url: target, keepRow: previous == target && wanted == previousTab)
             banner = nil
             screen = .sheet
             UserDefaults.standard.set(true, forKey: Self.openedKey)
@@ -74,11 +90,11 @@ final class SheetModel: ObservableObject {
         } catch {
             let name = target.lastPathComponent
             if case QuackError.Locked = error {
-                show(Banner(face: "worried", head: "This sheet is already open in another Quack window.", body: "Close that window, or open a different sheet.", warn: true))
+                show(Banner(face: "confused", head: "This sheet is already open in another Quack window.", body: "Close that window, or open a different sheet.", warn: true))
             } else {
-                show(Banner(face: "worried", head: "Couldn't open \(name).", body: Self.message(error), warn: true))
+                show(Banner(face: "confused", head: "Couldn't open \(name).", body: Self.message(error), warn: true))
             }
-            if let previous, let s = try? SheetSession.open(path: previous.path, sheet: nil) {
+            if let previous, let s = try? SheetSession.open(path: previous.path, sheet: previousTab) {
                 load(s, url: previous, keepRow: true)
             }
         }
@@ -87,13 +103,14 @@ final class SheetModel: ObservableObject {
     private func load(_ s: SheetSession, url: URL, keepRow: Bool) {
         session = s
         self.url = url
+        tab = s.tab()
         fields = s.fields()
         resultColumn = s.resultColumn()
         statuses = s.statuses()
         row = keepRow ? min(row, max(0, statuses.count - 1)) : 0
         texts = [:]
         dirty = []
-        openBanner = s.openNotice().map { Banner(face: $0.warn ? "worried" : "happy", head: $0.head, body: $0.body, warn: $0.warn) }
+        openBanner = s.openNotice().map { Banner(face: $0.warn ? "worried" : "munch", head: $0.head, body: $0.body, warn: $0.warn) }
         revision += 1
     }
 
@@ -133,9 +150,14 @@ final class SheetModel: ObservableObject {
         guard let s = session else { return }
         do {
             try s.set(row: UInt32(row), col: col, value: v)
+            let before = statuses
             statuses = s.statuses()
             if banner?.warn == true { banner = nil }
             revision += 1
+            let streak = statuses.prefix(row + 1).reversed().prefix { $0 == .pass }.count
+            if statuses != before, streak > 0, streak % 10 == 0 {
+                say(Banner(face: "roll", head: "\(streak) passes in a row.", body: "", warn: false))
+            }
         } catch {
             show(Banner(face: "worried", head: "Couldn't log that edit.", body: Self.message(error), warn: true))
         }
@@ -264,8 +286,14 @@ final class SheetModel: ObservableObject {
         guard let s = session else { return }
         do {
             let name = try s.writeResults()
-            winkUntil = Date().addingTimeInterval(2)
-            say(Banner(face: "wink", head: "Results written.", body: "Saved as \(name), next to your sheet.", warn: false))
+            // Long enough for the longest wink, the bow.
+            winkUntil = Date().addingTimeInterval(3)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.05) { [weak self] in
+                if let w = self?.winkUntil, w <= Date() { self?.winkUntil = nil }
+            }
+            let left = resultColumn == nil ? 0 : rowCount - done
+            let untested = left == 0 ? "" : left == 1 ? " 1 row has no result yet." : " \(left) rows have no result yet."
+            say(Banner(face: left == 0 ? "wink" : "nudge", head: "Results written.", body: "Saved as \(name), next to your sheet.\(untested)", warn: false))
         } catch {
             show(Banner(face: "worried", head: "Couldn't write results.", body: Self.message(error), warn: true))
         }
@@ -288,12 +316,31 @@ final class SheetModel: ObservableObject {
         banner = b
     }
 
-    /// The dock's face: wink after writing, worried on a fail, happy when all passed.
+    // MARK: the docked duck
+
+    /// The card was just minimized to the duck.
+    func docked() {
+        dockings += 1
+        stayAwake()
+    }
+
+    func undocked() { sleepTimer?.invalidate() }
+
+    /// Five quiet minutes at the screen edge and the duck dozes off, as in the egui overlay.
+    func stayAwake() {
+        if asleep { asleep = false }
+        sleepTimer?.invalidate()
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 300, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.asleep = true }
+        }
+    }
+
+    /// The dock's face: wink after writing, worried on a fail, happy when all passed, asleep when left alone.
     var face: String {
         if let w = winkUntil, w > Date() { return "wink" }
         if statuses.contains(.fail) { return "worried" }
         if !statuses.isEmpty && statuses.allSatisfy({ $0 == .pass }) { return "happy" }
-        return "open"
+        return asleep ? "sleep" : "open"
     }
 
     private static func message(_ e: Error) -> String {

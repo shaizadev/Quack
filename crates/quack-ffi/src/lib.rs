@@ -5,6 +5,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
+use quack_core::motion::Duck;
 use quack_core::results::{self, Status};
 use quack_core::{ColumnKind, LoadOptions, Session, Value};
 
@@ -143,8 +144,8 @@ pub fn create_sheet(path: String, columns: Vec<NewColumn>, rows: Vec<Vec<String>
 /// Each row's result for a sheet on disk (sheet list, editor). Locked while
 /// the card has it open: use the open session's statuses then.
 #[uniffi::export]
-pub fn sheet_statuses(path: String) -> Result<Vec<RowStatus>> {
-    Ok(results::sheet_statuses(std::path::Path::new(&path))?.into_iter().map(RowStatus::from).collect())
+pub fn sheet_statuses(path: String, sheet: Option<String>) -> Result<Vec<RowStatus>> {
+    Ok(results::sheet_statuses(std::path::Path::new(&path), sheet.as_deref())?.into_iter().map(RowStatus::from).collect())
 }
 
 /// A whole sheet for the editor: its columns and cells as written.
@@ -152,12 +153,16 @@ pub fn sheet_statuses(path: String) -> Result<Vec<RowStatus>> {
 pub struct Table {
     pub columns: Vec<NewColumn>,
     pub rows: Vec<Vec<String>>,
+    /// The worksheet this is, and all the workbook has; none for a CSV.
+    pub tab: Option<String>,
+    pub tabs: Vec<String>,
 }
 
 /// Read a sheet for editing (`sheet` picks a worksheet of a workbook).
 #[uniffi::export]
 pub fn read_table(path: String, sheet: Option<String>) -> Result<Table> {
-    let (cols, rows) = quack_core::create::read_table(std::path::Path::new(&path), sheet.as_deref())?;
+    let path = std::path::Path::new(&path);
+    let (cols, rows, tab) = quack_core::create::read_table(path, sheet.as_deref())?;
     let columns = cols
         .into_iter()
         .map(|c| NewColumn {
@@ -171,13 +176,69 @@ pub fn read_table(path: String, sheet: Option<String>) -> Result<Table> {
             },
         })
         .collect();
-    Ok(Table { columns, rows })
+    Ok(Table { columns, rows, tab, tabs: quack_core::tabs(path)? })
 }
 
 /// Add a test case at the end of the CSV at `path`; values line up with its columns.
 #[uniffi::export]
 pub fn append_test_case(path: String, values: Vec<String>) -> Result<()> {
     Ok(quack_core::create::append_row(std::path::Path::new(&path), &values)?)
+}
+
+/// One shape of the duck: `points` is x, y, x, y... Colours are 0xRRGGBBAA, 0 for none.
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct DuckShape {
+    pub points: Vec<f32>,
+    pub closed: bool,
+    pub fill: u32,
+    pub stroke: u32,
+    pub width: f32,
+}
+
+/// The duck as it looks now, and in how many seconds to ask again (`None`: it stays like this).
+#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+pub struct DuckFrame {
+    pub shapes: Vec<DuckShape>,
+    pub next: Option<f64>,
+}
+
+/// One animated duck (`quack_core::motion::Duck`). `now` is any clock in seconds that only goes forward.
+#[derive(uniffi::Object)]
+pub struct DuckMotion {
+    duck: Mutex<Duck>,
+}
+
+#[uniffi::export]
+impl DuckMotion {
+    /// `docked`: peeking in from the screen edge instead of standing in a box.
+    #[uniffi::constructor]
+    pub fn new(mood: String, docked: bool, now: f64) -> Arc<Self> {
+        Arc::new(Self { duck: Mutex::new(if docked { Duck::docked(&mood, now) } else { Duck::new(&mood, now) }) })
+    }
+
+    /// The docked duck was just put at the screen edge.
+    pub fn enter(&self, now: f64) {
+        self.lock().enter(now);
+    }
+
+    pub fn hover(&self, on: bool, now: f64) {
+        self.lock().hover(on, now);
+    }
+
+    /// Set the mood and draw it in a `w` x `h` box, y down.
+    pub fn frame(&self, mood: String, now: f64, w: f32, h: f32, left: bool, still: bool) -> DuckFrame {
+        let mut d = self.lock();
+        d.set_mood(&mood, now);
+        let f = d.frame(now, w, h, left, still);
+        let shape = |s: quack_core::motion::Shape| DuckShape { points: s.points.into_flattened(), closed: s.closed, fill: s.fill, stroke: s.stroke, width: s.width };
+        DuckFrame { shapes: f.shapes.into_iter().map(shape).collect(), next: f.next }
+    }
+}
+
+impl DuckMotion {
+    fn lock(&self) -> MutexGuard<'_, Duck> {
+        self.duck.lock().unwrap_or_else(|e| e.into_inner())
+    }
 }
 
 struct State {
@@ -217,6 +278,11 @@ impl SheetSession {
 
     pub fn file_name(&self) -> String {
         self.lock().source.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+
+    /// The worksheet that is open; `None` for a CSV.
+    pub fn tab(&self) -> Option<String> {
+        self.lock().session.sheet().sheet_name.clone()
     }
 
     pub fn row_count(&self) -> u32 {
