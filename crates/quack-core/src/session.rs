@@ -522,7 +522,7 @@ fn is_code(e: &rusqlite::Error, codes: &[ErrorCode]) -> bool {
 /// always; `+`/`-` only before a digit, `(` or `=` (`-2`, `+(1)`, `-=A1`) or
 /// a DDE payload (`-cmd|' /C calc'!A0`), so notes like `- step 3 fails` are
 /// left alone.
-fn formula_like(text: &str) -> bool {
+pub(crate) fn formula_like(text: &str) -> bool {
     let mut cs = text.chars();
     match cs.next() {
         Some('=' | '@' | '\t' | '\r') => true,

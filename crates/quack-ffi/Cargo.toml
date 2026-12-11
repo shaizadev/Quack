@@ -1,0 +1,25 @@
+[package]
+name = "quack-ffi"
+version = "0.1.0"
+edition = "2024"
+description = "UniFFI bridge from quack-core to the macOS app"
+
+[lib]
+name = "quack_ffi"
+# staticlib is linked into the macOS app; cdylib only feeds uniffi-bindgen's library mode.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+quack-core = { version = "0.1.0", path = "../quack-core" }
+uniffi = "0.33"
+
+[dev-dependencies]
+tempfile = "3.27.0"

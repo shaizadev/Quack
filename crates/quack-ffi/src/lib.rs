@@ -1,0 +1,351 @@
+//! UniFFI bridge from quack-core to the macOS app: a quick-sheet session, the
+//! same one the egui overlay opens for a sheet outside a project. The rules
+//! (statuses, result column, results file, banners) come from
+//! `quack_core::results`, so both shells behave the same.
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+use quack_core::results::{self, Status};
+use quack_core::{ColumnKind, LoadOptions, Session, Value};
+
+uniffi::setup_scaffolding!();
+
+#[derive(Debug, uniffi::Error)]
+pub enum QuackError {
+    /// Another Quack window already has this sheet open.
+    Locked { message: String },
+    Failed { message: String },
+}
+
+impl std::fmt::Display for QuackError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Locked { message } | Self::Failed { message } => f.write_str(message),
+        }
+    }
+}
+
+impl std::error::Error for QuackError {}
+
+impl From<quack_core::Error> for QuackError {
+    fn from(e: quack_core::Error) -> Self {
+        match e {
+            quack_core::Error::Locked(_) => Self::Locked { message: e.to_string() },
+            e => Self::Failed { message: e.to_string() },
+        }
+    }
+}
+
+type Result<T> = std::result::Result<T, QuackError>;
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FieldKind {
+    Id,
+    Info,
+    Choice { options: Vec<String> },
+    Checklist { items: Vec<String> },
+    Text,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Field {
+    pub index: u32,
+    pub name: String,
+    pub kind: FieldKind,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FieldValue {
+    Empty,
+    Choice { value: String },
+    Checks { items: Vec<String> },
+    Text { value: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum RowStatus {
+    Pass,
+    Fail,
+    Blocked,
+    Skip,
+    Empty,
+    Other,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Notice {
+    pub head: String,
+    pub body: String,
+    pub warn: bool,
+}
+
+impl From<Value> for FieldValue {
+    fn from(v: Value) -> Self {
+        match v {
+            Value::Empty => Self::Empty,
+            Value::Choice(value) => Self::Choice { value },
+            Value::Checks(items) => Self::Checks { items },
+            Value::Text(value) => Self::Text { value },
+        }
+    }
+}
+
+impl From<FieldValue> for Value {
+    fn from(v: FieldValue) -> Self {
+        match v {
+            FieldValue::Empty => Self::Empty,
+            FieldValue::Choice { value } => Self::Choice(value),
+            FieldValue::Checks { items } => Self::Checks(items),
+            FieldValue::Text { value } => Self::Text(value),
+        }
+    }
+}
+
+impl From<Status> for RowStatus {
+    fn from(s: Status) -> Self {
+        match s {
+            Status::Pass => Self::Pass,
+            Status::Fail => Self::Fail,
+            Status::Blocked => Self::Blocked,
+            Status::Skip => Self::Skip,
+            Status::Empty => Self::Empty,
+            Status::Other => Self::Other,
+        }
+    }
+}
+
+/// A column of a sheet made in the app.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct NewColumn {
+    pub name: String,
+    pub kind: FieldKind,
+}
+
+impl From<FieldKind> for ColumnKind {
+    fn from(k: FieldKind) -> Self {
+        match k {
+            FieldKind::Id => Self::Id,
+            FieldKind::Info => Self::Info,
+            FieldKind::Choice { options } => Self::Enum { options },
+            FieldKind::Checklist { items } => Self::Checklist { items },
+            FieldKind::Text => Self::Text,
+        }
+    }
+}
+
+/// Write a new test sheet (CSV with column hints) to `path`. Empty IDs get `TC-<n>`.
+#[uniffi::export]
+pub fn create_sheet(path: String, columns: Vec<NewColumn>, rows: Vec<Vec<String>>) -> Result<()> {
+    let cols: Vec<quack_core::create::NewColumn> = columns.into_iter().map(|c| quack_core::create::NewColumn { name: c.name, kind: c.kind.into() }).collect();
+    Ok(quack_core::create::create_sheet(std::path::Path::new(&path), &cols, &rows)?)
+}
+
+/// Each row's result for a sheet on disk (sheet list, editor). Locked while
+/// the card has it open: use the open session's statuses then.
+#[uniffi::export]
+pub fn sheet_statuses(path: String) -> Result<Vec<RowStatus>> {
+    Ok(results::sheet_statuses(std::path::Path::new(&path))?.into_iter().map(RowStatus::from).collect())
+}
+
+/// A whole sheet for the editor: its columns and cells as written.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Table {
+    pub columns: Vec<NewColumn>,
+    pub rows: Vec<Vec<String>>,
+}
+
+/// Read a sheet for editing (`sheet` picks a worksheet of a workbook).
+#[uniffi::export]
+pub fn read_table(path: String, sheet: Option<String>) -> Result<Table> {
+    let (cols, rows) = quack_core::create::read_table(std::path::Path::new(&path), sheet.as_deref())?;
+    let columns = cols
+        .into_iter()
+        .map(|c| NewColumn {
+            name: c.name,
+            kind: match c.kind {
+                ColumnKind::Id => FieldKind::Id,
+                ColumnKind::Info => FieldKind::Info,
+                ColumnKind::Enum { options } => FieldKind::Choice { options },
+                ColumnKind::Checklist { items } => FieldKind::Checklist { items },
+                ColumnKind::Text => FieldKind::Text,
+            },
+        })
+        .collect();
+    Ok(Table { columns, rows })
+}
+
+/// Add a test case at the end of the CSV at `path`; values line up with its columns.
+#[uniffi::export]
+pub fn append_test_case(path: String, values: Vec<String>) -> Result<()> {
+    Ok(quack_core::create::append_row(std::path::Path::new(&path), &values)?)
+}
+
+struct State {
+    session: Session,
+    source: PathBuf,
+    result_col: Option<usize>,
+}
+
+/// One open sheet. Calls are serialised; the app calls from the main thread.
+#[derive(uniffi::Object)]
+pub struct SheetSession {
+    state: Mutex<State>,
+}
+
+fn idx(n: u32) -> usize {
+    n as usize
+}
+
+#[uniffi::export]
+impl SheetSession {
+    /// Open a CSV, XLSX, XLS or ODS sheet (`sheet` picks a worksheet) and its session log.
+    #[uniffi::constructor]
+    pub fn open(path: String, sheet: Option<String>) -> Result<Arc<Self>> {
+        let source = PathBuf::from(path);
+        let sh = quack_core::load(&source, &LoadOptions { sheet, ..Default::default() })?;
+        let schema = quack_core::infer_schema(&sh);
+        let store = sh.store_path();
+        let session = Session::open(sh, schema, &store)?;
+        let result_col = results::result_column(session.schema());
+        Ok(Arc::new(Self { state: Mutex::new(State { session, source, result_col }) }))
+    }
+
+    /// Where the sheet is on disk.
+    pub fn path(&self) -> String {
+        self.lock().source.to_string_lossy().into_owned()
+    }
+
+    pub fn file_name(&self) -> String {
+        self.lock().source.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
+    }
+
+    pub fn row_count(&self) -> u32 {
+        self.lock().session.row_count() as u32
+    }
+
+    pub fn fields(&self) -> Vec<Field> {
+        let st = self.lock();
+        st.session
+            .schema()
+            .columns
+            .iter()
+            .map(|c| Field {
+                index: c.index as u32,
+                name: c.name.clone(),
+                kind: match &c.kind {
+                    ColumnKind::Id => FieldKind::Id,
+                    ColumnKind::Info => FieldKind::Info,
+                    ColumnKind::Enum { options } => FieldKind::Choice { options: options.clone() },
+                    ColumnKind::Checklist { items } => FieldKind::Checklist { items: items.clone() },
+                    ColumnKind::Text => FieldKind::Text,
+                },
+            })
+            .collect()
+    }
+
+    /// The column the number keys set (Result or Status).
+    pub fn result_column(&self) -> Option<u32> {
+        self.lock().result_col.map(|c| c as u32)
+    }
+
+    /// The cell as the sheet shows it, with any logged edit applied.
+    pub fn cell_text(&self, row: u32, col: u32) -> String {
+        self.lock().session.cell_text(idx(row), idx(col)).unwrap_or_default()
+    }
+
+    pub fn value(&self, row: u32, col: u32) -> Result<FieldValue> {
+        Ok(self.lock().session.value(idx(row), idx(col))?.into())
+    }
+
+    /// Log an edit. Logging the value the cell already has is a no-op.
+    pub fn set(&self, row: u32, col: u32, value: FieldValue) -> Result<()> {
+        let mut st = self.lock();
+        let v: Value = value.into();
+        if st.session.value(idx(row), idx(col)).is_ok_and(|cur| cur == v) {
+            return Ok(());
+        }
+        Ok(st.session.set(idx(row), idx(col), v)?)
+    }
+
+    /// Undo the last logged edit; returns the row it was on.
+    pub fn undo(&self) -> Result<Option<u32>> {
+        Ok(self.lock().session.undo()?.map(|(r, _)| r as u32))
+    }
+
+    pub fn statuses(&self) -> Vec<RowStatus> {
+        let st = self.lock();
+        (0..st.session.row_count())
+            .map(|r| match st.result_col {
+                Some(c) => st.session.value(r, c).map(|v| results::value_status(&v)).unwrap_or(Status::Empty).into(),
+                None => RowStatus::Empty,
+            })
+            .collect()
+    }
+
+    /// The next row with no result or edit after `current`, wrapping around.
+    pub fn next_untouched(&self, current: u32) -> Option<u32> {
+        results::next_untouched(&self.lock().session.untouched_rows(), idx(current)).map(|r| r as u32)
+    }
+
+    /// Write the sheet with all results next to the source; returns the file name.
+    pub fn write_results(&self) -> Result<String> {
+        let st = self.lock();
+        let out = results::results_path(&st.source, st.session.sheet().sheet_name.as_deref());
+        st.session.write_back(&out)?;
+        Ok(out.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default())
+    }
+
+    /// What opening the sheet found that the tester should hear about.
+    pub fn open_notice(&self) -> Option<Notice> {
+        results::open_notice(&self.lock().session).map(|n| Notice { head: n.head, body: n.body, warn: n.warn })
+    }
+}
+
+impl SheetSession {
+    fn lock(&self) -> MutexGuard<'_, State> {
+        // A panic mid-call leaves the session as SQLite left it; keep serving.
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn quick_sheet_round_trip() {
+        let d = tempfile::TempDir::new().unwrap();
+        let src = d.path().join("plan.csv");
+        std::fs::write(&src, "ID,Scenario,Result,Notes\nTC-1,login,,\nTC-2,logout,,\n").unwrap();
+        let s = SheetSession::open(src.to_string_lossy().into_owned(), None).unwrap();
+        assert_eq!((s.file_name().as_str(), s.row_count()), ("plan.csv", 2));
+        let rc = s.result_column().unwrap();
+        assert!(matches!(&s.fields()[rc as usize].kind, FieldKind::Choice { options } if options[0] == "Pass"));
+        s.set(1, rc, FieldValue::Choice { value: "Fail".into() }).unwrap();
+        assert_eq!(s.statuses(), vec![RowStatus::Empty, RowStatus::Fail]);
+        assert_eq!(s.next_untouched(1), Some(0));
+        assert_eq!(s.write_results().unwrap(), "plan.csv.results.csv");
+        assert!(std::fs::read_to_string(d.path().join("plan.csv.results.csv")).unwrap().contains("Fail"));
+        assert_eq!(s.undo().unwrap(), Some(1));
+        assert_eq!(s.statuses(), vec![RowStatus::Empty, RowStatus::Empty]);
+        // A second window on the same sheet is refused, not corrupted.
+        assert!(matches!(SheetSession::open(src.to_string_lossy().into_owned(), None), Err(QuackError::Locked { .. })));
+    }
+
+    #[test]
+    fn create_then_add_a_case() {
+        let d = tempfile::TempDir::new().unwrap();
+        let p = d.path().join("new.csv").to_string_lossy().into_owned();
+        let cols = vec![
+            NewColumn { name: "ID".into(), kind: FieldKind::Id },
+            NewColumn { name: "Scenario".into(), kind: FieldKind::Info },
+            NewColumn { name: "Result".into(), kind: FieldKind::Choice { options: vec!["Pass".into(), "Fail".into()] } },
+        ];
+        create_sheet(p.clone(), cols, vec![vec!["".into(), "Log in".into()]]).unwrap();
+        append_test_case(p.clone(), vec!["".into(), "Log out".into()]).unwrap();
+        let s = SheetSession::open(p, None).unwrap();
+        assert_eq!(s.row_count(), 2);
+        assert_eq!((s.cell_text(1, 0), s.cell_text(1, 1)), ("TC-2".to_string(), "Log out".to_string()));
+        assert!(matches!(&s.fields()[2].kind, FieldKind::Choice { .. }));
+    }
+}

@@ -1,15 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="264 22 280 270" role="img" aria-label="Quack asleep, session paused"><title>Quack asleep, session paused</title><defs><clipPath id="cHead"><circle cx="400" cy="172" r="108"/></clipPath><clipPath id="cBody"><path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z"/></clipPath></defs><g stroke="#3A2622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><g id="head">
-  <path d="M390 70C378 44 400 36 408 58C414 40 436 46 422 70" fill="#FFD43B"/>
-  <circle cx="400" cy="172" r="108" fill="#FFD43B"/>
-  <g clip-path="url(#cHead)" stroke="none"><circle cx="470" cy="210" r="96" fill="#F2B70F"/><circle cx="420" cy="188" r="104" fill="#FFD43B"/><ellipse cx="370" cy="100" rx="34" ry="16" fill="#FFF0A0" opacity=".8"/></g>
-  <circle cx="400" cy="172" r="108" fill="none"/>
-  <g stroke="none"><ellipse cx="328" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/><ellipse cx="472" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/></g>
-  <path d="M344 180q12 10 24 0M432 180q12 10 24 0" fill="none"/>
-  <g fill="none" stroke-width="7"><circle cx="354" cy="180" r="36"/><circle cx="446" cy="180" r="36"/><path d="M390 176q10-8 20 0M318 176L296 168M482 176L504 168"/></g>
-  <g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><path d="M330 166a26 26 0 0 1 16-18"/><path d="M422 166a26 26 0 0 1 16-18"/></g>
-  <path d="M382 222C390 240 410 240 418 222" fill="#DE6410"/>
-  <path d="M366 212C364 196 436 196 434 212C432 226 416 230 400 230C384 230 368 226 366 212Z" fill="#FF8A1F"/>
-  <path d="M378 206q10-4 20-2" stroke="#fff" stroke-width="4" fill="none" opacity=".75"/>
-  <g stroke="none" fill="#3A2622"><circle cx="392" cy="210" r="2.4"/><circle cx="408" cy="210" r="2.4"/></g>
-  <g stroke="none" fill="#3A2622" font-family="Fredoka, sans-serif" font-weight="600"><text x="488" y="96" font-size="34">z</text><text x="508" y="66" font-size="24">z</text></g>
-</g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 66 320 304" role="img" aria-label="Quack, paused"><title>Quack, paused</title><ellipse cx="200" cy="352" rx="108" ry="12" fill="#D6D4D2"/><g transform="rotate(6 200 340)"><ellipse cx="116" cy="264" rx="24" ry="42" transform="rotate(8 116 264)" fill="#F0A90F"/><ellipse cx="284" cy="264" rx="24" ry="42" transform="rotate(-8 284 264)" fill="#F0A90F"/>
+<rect x="150" y="326" width="42" height="20" rx="10" fill="#F2711C"/><rect x="208" y="326" width="42" height="20" rx="10" fill="#F2711C"/>
+<path d="M196 130c-8-22 8-30 16-18" fill="none" stroke="#FFC72C" stroke-width="12" stroke-linecap="round"/>
+<rect x="110" y="122" width="180" height="210" rx="68" fill="#FFC72C"/>
+<g fill="#fff" fill-opacity=".55" stroke="#181617" stroke-width="9" stroke-linejoin="round"><path d="M98 215.1Q98 194 128 194L166 194Q196 194 196 215.1L196 216.9Q196 238 166 238L128 238Q98 238 98 216.9Z"/><path d="M204 215.1Q204 194 234 194L272 194Q302 194 302 215.1L302 216.9Q302 238 272 238L234 238Q204 238 204 216.9Z"/></g>
+<path d="M196 224q4-5 8 0" fill="none" stroke="#181617" stroke-width="7" stroke-linecap="round"/>
+<path d="M137 216q15 13 30 0" stroke="#181617" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M233 216q15 13 30 0" stroke="#181617" stroke-width="8" stroke-linecap="round" fill="none"/>
+<rect x="176" y="228" width="48" height="22" rx="11" fill="#F2711C"/><rect x="186" y="243" width="28" height="14" rx="7" fill="#D2551A"/>
+<g fill="#181617" stroke="#181617" stroke-width="6" stroke-linejoin="round"><path d="M200 290L166 276v28z"/><path d="M200 290L234 276v28z"/></g>
+<rect x="190" y="281" width="20" height="18" rx="6" fill="#3A3634"/>
+</g><path d="M296 92h19.200000000000003l-19.200000000000003 24h19.200000000000003" fill="none" stroke="#181617" stroke-width="5.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M322 69h13.600000000000001l-13.600000000000001 17h13.600000000000001" fill="none" stroke="#181617" stroke-width="3.7" stroke-linecap="round" stroke-linejoin="round"/></svg>

@@ -1,5 +1,5 @@
 //! The screens around the sheet: welcome, project home, start run, run summary.
-use eframe::egui::{self, CornerRadius, RichText, Sense, Stroke, StrokeKind, Ui, Vec2};
+use eframe::egui::{self, CornerRadius, RichText, Sense, StrokeKind, Ui, Vec2};
 
 use crate::app::{Cmd, QuackApp, Screen};
 use crate::art::Img;
@@ -7,13 +7,12 @@ use crate::logic::{self, Face};
 use crate::{setup, theme, widgets};
 
 impl QuackApp {
-    /// A scrolling body that tells the window how much room it really needs.
+    /// A scrolling body filling the space the user sized the window to.
     fn scroll_body(&mut self, ui: &mut Ui, id: &str, add: impl FnOnce(&mut Self, &mut Ui)) {
-        let out = egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
             ui.set_width(ui.available_width());
             add(self, ui);
         });
-        self.fit_slack = Some(out.inner_rect.height() - out.content_size.y);
     }
 
     pub(crate) fn setup_screen(&mut self, ui: &mut Ui) {
@@ -33,8 +32,8 @@ impl QuackApp {
             ui.add_space(4.0);
             ui.vertical_centered(|ui| {
                 let (r, _) = ui.allocate_exact_size(Vec2::new(150.0, 136.0), Sense::hover());
-                s.art.paint(ui, Img::Hero, r, false);
-                ui.label(RichText::new("Welcome to Quack").font(theme::fredoka(24.0)));
+                s.art.paint(ui, Img::Hero, r);
+                ui.label(RichText::new("Welcome to Quack").font(theme::display(24.0)));
                 widgets::muted(ui, "Your test sheet, one row at a time. How would you like to start?");
             });
             ui.add_space(6.0);
@@ -49,6 +48,10 @@ impl QuackApp {
             ui.add_space(4.0);
             if widgets::choice_card(ui, "Open an existing project", "Choose a folder that already has .quack/project.toml.", None, false).clicked() {
                 cmd = Some(Cmd::OpenProjectDialog);
+            }
+            ui.add_space(6.0);
+            if widgets::choice_card(ui, "Write or edit a sheet", "Opens the Quack window: your sheets, the editor and the tour.", None, false).clicked() {
+                s.main_open = true;
             }
             if cmd.is_some() {
                 s.cmd = cmd;
@@ -81,7 +84,7 @@ impl QuackApp {
         });
         self.scroll_body(ui, "project", |s, ui| {
             ui.add_space(4.0);
-            ui.label(RichText::new(if lp.project.name.is_empty() { &lp.project.id } else { &lp.project.name }).font(theme::fredoka(22.0)));
+            ui.label(RichText::new(if lp.project.name.is_empty() { &lp.project.id } else { &lp.project.name }).font(theme::display(22.0)));
             ui.label(RichText::new(lp.root.to_string_lossy()).font(widgets::mono(11.5)).color(theme::MUTED));
             if s.project_warn_open && !lp.warnings.is_empty() {
                 let n = lp.warnings.len();
@@ -96,11 +99,11 @@ impl QuackApp {
                 widgets::muted(ui, "No suites yet. Set the project up again to add some.");
             }
             for (i, su) in lp.project.suites.iter().enumerate() {
-                egui::Frame::new().fill(egui::Color32::WHITE).stroke(Stroke::new(2.0, theme::BROWN)).corner_radius(CornerRadius::same(14)).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
+                egui::Frame::new().fill(theme::FOG).corner_radius(CornerRadius::same(14)).inner_margin(egui::Margin::symmetric(12, 8)).show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
-                            ui.label(RichText::new(if su.name.is_empty() { &su.id } else { &su.name }).font(theme::fredoka(15.5)));
+                            ui.label(RichText::new(if su.name.is_empty() { &su.id } else { &su.name }).font(theme::display(15.5)));
                             ui.label(RichText::new(&su.sheet).font(widgets::mono(11.5)).color(theme::MUTED));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -167,9 +170,9 @@ impl QuackApp {
             ui.add_space(4.0);
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(56.0), Sense::hover());
-                s.art.paint(ui, Img::Face(Face::Open), r, false);
+                s.art.paint(ui, Img::Face(Face::Open), r);
                 ui.vertical(|ui| {
-                    ui.label(RichText::new("Start a run").font(theme::fredoka(22.0)));
+                    ui.label(RichText::new("Start a run").font(theme::display(22.0)));
                     widgets::muted(ui, "Everything is filled in. Change what's not right.");
                 });
             });
@@ -230,13 +233,13 @@ impl QuackApp {
             let face = if sum.fail == 0 { Face::Happy } else { Face::Worried };
             ui.vertical_centered(|ui| {
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(112.0), Sense::hover());
-                s.art.paint(ui, Img::Face(face), r, false);
+                s.art.paint(ui, Img::Face(face), r);
                 let head = if sum.fail == 0 { "Nothing failed.".to_string() } else if sum.fail == 1 { "1 row failed.".to_string() } else { format!("{} rows failed.", sum.fail) };
-                ui.label(RichText::new(head).font(theme::fredoka(22.0)));
+                ui.label(RichText::new(head).font(theme::display(22.0)));
                 widgets::muted(ui, &format!("Run ended after {}.", logic::format_duration(sum.duration_secs)));
             });
             ui.add_space(4.0);
-            let mut tiles = vec![("Pass", sum.pass, theme::PASS, egui::Color32::WHITE), ("Fail", sum.fail, theme::FAIL, egui::Color32::WHITE), ("Blocked", sum.blocked, theme::BLOCKED, egui::Color32::WHITE), ("Skip", sum.skip, theme::SKIP, egui::Color32::WHITE), ("Untouched", sum.untouched, egui::Color32::WHITE, theme::INK)];
+            let mut tiles = vec![("Pass", sum.pass, theme::PASS, egui::Color32::WHITE), ("Fail", sum.fail, theme::FAIL, egui::Color32::WHITE), ("Blocked", sum.blocked, theme::BLOCKED, egui::Color32::WHITE), ("Skip", sum.skip, theme::SKIP, egui::Color32::WHITE), ("Untouched", sum.untouched, theme::FOG, theme::INK)];
             if sum.other > 0 {
                 tiles.push(("Other", sum.other, theme::DUCK, theme::INK));
             }

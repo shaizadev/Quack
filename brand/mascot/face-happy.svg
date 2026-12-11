@@ -1,15 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="264 22 280 270" role="img" aria-label="Quack happy, all passed"><title>Quack happy, all passed</title><defs><clipPath id="cHead"><circle cx="400" cy="172" r="108"/></clipPath><clipPath id="cBody"><path d="M296 304C292 232 340 206 400 206C460 206 508 232 504 304C502 362 462 394 400 394C338 394 298 362 296 304Z"/></clipPath></defs><g stroke="#3A2622" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><g id="head">
-  <path d="M390 70C378 44 400 36 408 58C414 40 436 46 422 70" fill="#FFD43B"/>
-  <circle cx="400" cy="172" r="108" fill="#FFD43B"/>
-  <g clip-path="url(#cHead)" stroke="none"><circle cx="470" cy="210" r="96" fill="#F2B70F"/><circle cx="420" cy="188" r="104" fill="#FFD43B"/><ellipse cx="370" cy="100" rx="34" ry="16" fill="#FFF0A0" opacity=".8"/></g>
-  <circle cx="400" cy="172" r="108" fill="none"/>
-  <g stroke="none"><ellipse cx="328" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/><ellipse cx="472" cy="214" rx="17" ry="10" fill="#FF8FA0" opacity=".8"/></g>
-  <path d="M344 186q12-14 24 0M432 186q12-14 24 0" fill="none"/>
-  <g fill="none" stroke-width="7"><circle cx="354" cy="180" r="36"/><circle cx="446" cy="180" r="36"/><path d="M390 176q10-8 20 0M318 176L296 168M482 176L504 168"/></g>
-  <g fill="none" stroke="#fff" stroke-width="5" opacity=".9"><path d="M330 166a26 26 0 0 1 16-18"/><path d="M422 166a26 26 0 0 1 16-18"/></g>
-  <path d="M382 222C390 240 410 240 418 222" fill="#DE6410"/>
-  <path d="M366 212C364 196 436 196 434 212C432 226 416 230 400 230C384 230 368 226 366 212Z" fill="#FF8A1F"/>
-  <path d="M378 206q10-4 20-2" stroke="#fff" stroke-width="4" fill="none" opacity=".75"/>
-  <g stroke="none" fill="#3A2622"><circle cx="392" cy="210" r="2.4"/><circle cx="408" cy="210" r="2.4"/></g>
-  <path d="M500 90l5 12 12 5-12 5-5 12-5-12-12-5 12-5z" fill="#FFD23F" stroke-width="4"/>
-</g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 66 320 304" role="img" aria-label="Quack, all passed"><title>Quack, all passed</title><ellipse cx="200" cy="352" rx="88" ry="12" fill="#D6D4D2"/><g transform="translate(0 -12)"><ellipse cx="78" cy="214" rx="24" ry="42" transform="rotate(-58 78 214)" fill="#F0A90F"/><ellipse cx="322" cy="214" rx="24" ry="42" transform="rotate(58 322 214)" fill="#F0A90F"/>
+<rect x="150" y="326" width="42" height="20" rx="10" fill="#F2711C"/><rect x="208" y="326" width="42" height="20" rx="10" fill="#F2711C"/>
+<path d="M196 130c-8-22 8-30 16-18" fill="none" stroke="#FFC72C" stroke-width="12" stroke-linecap="round"/>
+<rect x="110" y="122" width="180" height="210" rx="68" fill="#FFC72C"/>
+<g fill="#fff" fill-opacity=".55" stroke="#181617" stroke-width="9" stroke-linejoin="round"><path d="M98 212.8Q98 184 128 184L166 184Q196 184 196 212.8L196 215.2Q196 244 166 244L128 244Q98 244 98 215.2Z"/><path d="M204 212.8Q204 184 234 184L272 184Q302 184 302 212.8L302 215.2Q302 244 272 244L234 244Q204 244 204 215.2Z"/></g>
+<path d="M196 214q4-5 8 0" fill="none" stroke="#181617" stroke-width="7" stroke-linecap="round"/>
+<path d="M137 223q15-20 30 0" stroke="#181617" stroke-width="8" stroke-linecap="round" fill="none"/><path d="M233 223q15-20 30 0" stroke="#181617" stroke-width="8" stroke-linecap="round" fill="none"/>
+<rect x="176" y="228" width="48" height="22" rx="11" fill="#F2711C"/><rect x="186" y="243" width="28" height="14" rx="7" fill="#D2551A"/>
+<g fill="#181617" stroke="#181617" stroke-width="6" stroke-linejoin="round"><path d="M200 290L166 276v28z"/><path d="M200 290L234 276v28z"/></g>
+<rect x="190" y="281" width="20" height="18" rx="6" fill="#3A3634"/>
+</g><path d="M66 114Q66 128 80 128Q66 128 66 142Q66 128 52 128Q66 128 66 114Z" fill="#F0A90F"/><path d="M336 129Q336 140 347 140Q336 140 336 151Q336 140 325 140Q336 140 336 129Z" fill="#F0A90F"/><path d="M318 88Q318 96 326 96Q318 96 318 104Q318 96 310 96Q318 96 318 88Z" fill="#F0A90F"/></svg>

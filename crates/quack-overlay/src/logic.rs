@@ -1,51 +1,10 @@
 //! Pure logic: no display and no quack-core calls required.
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use quack_core::{ColumnKind, Schema, Value};
+use quack_core::{ColumnKind, Schema};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Status {
-    Pass,
-    Fail,
-    Blocked,
-    Skip,
-    Empty,
-    Other,
-}
-
-/// Map a result cell's text to a status (case-insensitive, prefix match).
-pub fn status_of(text: &str) -> Status {
-    let t = text.trim().to_lowercase();
-    if t.is_empty() {
-        return Status::Empty;
-    }
-    match t.as_str() {
-        s if s.starts_with("pass") => Status::Pass,
-        s if s.starts_with("fail") => Status::Fail,
-        s if s.starts_with("block") => Status::Blocked,
-        s if s.starts_with("skip") => Status::Skip,
-        _ => Status::Other,
-    }
-}
-
-/// Column index of the first Enum column whose name contains result/status.
-pub fn result_column(schema: &Schema) -> Option<usize> {
-    schema
-        .columns
-        .iter()
-        .find(|c| {
-            let n = c.name.to_lowercase();
-            matches!(c.kind, ColumnKind::Enum { .. }) && (n.contains("result") || n.contains("status"))
-        })
-        .map(|c| c.index)
-}
-
-pub fn value_status(v: &Value) -> Status {
-    match v {
-        Value::Choice(s) | Value::Text(s) => status_of(s),
-        _ => Status::Empty,
-    }
-}
+// Sheet rules shared with the macOS app live in quack-core.
+pub use quack_core::results::{next_untouched, result_column, results_path, status_of, value_status, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -85,39 +44,6 @@ pub fn key_action(key: Key, ctrl: bool, typing: bool) -> Option<Action> {
         Key::Num(n @ 1..=9) => Some(Action::SetResult(n as usize - 1)),
         _ => None,
     }
-}
-
-/// File-name-safe sheet name. Same rule as quack-core's `store_path_for`:
-/// characters outside `[alphanumeric _ - . space]` (this covers the Windows-illegal
-/// `< > : " / \ | ? *` and control characters) become `_`, the name is cut to
-/// 48 characters, and if that changed it `~<8 hex>` of a hash of the exact
-/// name is appended so two different worksheets never share a file.
-pub fn safe_sheet_name(sheet: &str) -> String {
-    let mut safe: String = sheet
-        .chars()
-        .take(48)
-        .map(|c| if c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | ' ') { c } else { '_' })
-        .collect();
-    if safe != sheet || safe.is_empty() {
-        let mut h: u32 = 0x811c9dc5;
-        for b in sheet.bytes() {
-            h = (h ^ u32::from(b)).wrapping_mul(0x01000193);
-        }
-        safe.push_str(&format!("~{h:08x}"));
-    }
-    safe
-}
-
-/// `<full file name>[.<sheet>].results.csv` next to the source. Built with
-/// OsString so non-UTF-8 names survive; the sheet name is sanitised.
-pub fn results_path(src: &Path, sheet: Option<&str>) -> PathBuf {
-    let mut name = src.file_name().map(|s| s.to_os_string()).unwrap_or_else(|| "sheet".into());
-    if let Some(sh) = sheet {
-        name.push(".");
-        name.push(safe_sheet_name(sh));
-    }
-    name.push(".results.csv");
-    src.with_file_name(name)
 }
 
 /// Parse CLI args: `path [--sheet NAME]`.
@@ -182,6 +108,64 @@ pub fn snap_target(outer_min: (f32, f32), win: (f32, f32), mon: (f32, f32), marg
     let side = snap_side(outer_min.0 - origin.0, win.0, mon.0);
     let (x, _) = dock_pos(origin, mon, win, side, margin);
     (side, (x, origin.1 + clamp_y(outer_min.1 - origin.1, win.1, mon.1)))
+}
+
+/// A saved window size, "w,h" in points.
+pub fn parse_size(v: &str) -> Option<(f32, f32)> {
+    let (w, h) = v.split_once(',')?;
+    let (w, h) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
+    (w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0).then_some((w, h))
+}
+
+/// Where a moved overlay lands (Oncore's rule): each edge within `threshold` of
+/// the same edge of `area` (x, y, w, h) goes flush, sides at 0 and top and bottom
+/// with an 8 px gap. A window further away, or partly off screen on purpose, stays.
+pub fn snap_to_edges(pos: (f32, f32), win: (f32, f32), area: (f32, f32, f32, f32), threshold: f32) -> (f32, f32) {
+    let (ax, ay, aw, ah) = area;
+    let (mut x, mut y) = pos;
+    if (pos.0 - ax).abs() <= threshold {
+        x = ax;
+    } else if (pos.0 + win.0 - (ax + aw)).abs() <= threshold {
+        x = ax + aw - win.0;
+    }
+    if (pos.1 - (ay + 8.0)).abs() <= threshold {
+        y = ay + 8.0;
+    } else if (pos.1 + win.1 - (ay + ah - 8.0)).abs() <= threshold {
+        y = ay + ah - 8.0 - win.1;
+    }
+    (x, y)
+}
+
+#[cfg(test)]
+mod snap_tests {
+    use super::snap_to_edges;
+    const AREA: (f32, f32, f32, f32) = (0.0, 0.0, 1440.0, 900.0);
+
+    #[test]
+    fn near_edges_go_flush() {
+        assert_eq!(snap_to_edges((6.0, 11.0), (420.0, 600.0), AREA, 18.0), (0.0, 8.0));
+        assert_eq!(snap_to_edges((1010.0, 290.0), (420.0, 600.0), AREA, 18.0), (1020.0, 292.0));
+    }
+
+    #[test]
+    fn saved_sizes_parse() {
+        assert_eq!(super::parse_size("420,680"), Some((420.0, 680.0)));
+        assert_eq!(super::parse_size("x,1"), None);
+        assert_eq!(super::parse_size("0,5"), None);
+        assert_eq!(super::parse_size("NaN,5"), None);
+    }
+
+    #[test]
+    fn free_placement_and_offscreen_stay() {
+        assert_eq!(snap_to_edges((300.0, 120.0), (420.0, 600.0), AREA, 18.0), (300.0, 120.0));
+        assert_eq!(snap_to_edges((-200.0, 120.0), (420.0, 600.0), AREA, 18.0), (-200.0, 120.0));
+    }
+
+    #[test]
+    fn second_monitor_and_work_area_offsets() {
+        let right = (1440.0, 25.0, 1920.0, 1055.0);
+        assert_eq!(snap_to_edges((1450.0, 40.0), (420.0, 600.0), right, 18.0), (1440.0, 33.0));
+    }
 }
 
 /// Which duck face the dock shows. Maps to `brand/mascot/face-*.svg`.
@@ -255,28 +239,12 @@ pub fn selected_option(options: &[String], current: &str) -> Option<usize> {
     options.iter().position(|o| o.trim().to_lowercase() == c)
 }
 
-/// Banner text for a set-aside session: (what happened, what it means).
-/// `file` is the name the old session was kept under.
-pub fn stale_banner(reason: &quack_core::StaleReason, file: &str) -> (String, String) {
-    use quack_core::StaleReason::*;
-    match reason {
-        DifferentSource => ("Set aside a session from another file".into(), format!("It belonged to a file with a different name. It is kept as {file}, and this sheet starts clean.")),
-        DifferentSheet => ("Set aside a session from another worksheet".into(), format!("It is kept as {file}, and this worksheet starts clean.")),
-        SchemaVersion(v) => ("Set aside a session this Quack can't read".into(), format!("It uses store version {v}. It is kept as {file}, and this sheet starts clean.")),
-        LegacyLayout => ("Set aside a session from an older layout".into(), format!("The sheet changed shape since it was written. It is kept as {file}.")),
-        Unreadable => ("Set aside a session that wouldn't open".into(), format!("It is kept as {file}, untouched, and this sheet starts clean.")),
-    }
-}
 
 /// (rows with a non-empty result, total rows).
 pub fn progress(statuses: &[Status]) -> (usize, usize) {
     (statuses.iter().filter(|s| **s != Status::Empty).count(), statuses.len())
 }
 
-/// Next row after `cur` among `untouched`, wrapping around.
-pub fn next_untouched(untouched: &[usize], cur: usize) -> Option<usize> {
-    untouched.iter().copied().find(|&r| r > cur).or_else(|| untouched.iter().copied().find(|&r| r != cur))
-}
 
 
 // ---------- setup wizard ----------
@@ -480,14 +448,6 @@ fn capitalise(s: &str) -> String {
     c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
 }
 
-/// When the session keys rows by a different column than the suite's ID
-/// column, say so: (keyed by, suite says). `None` when they agree or either is unknown.
-pub fn id_column_mismatch(keyed_by: Option<&str>, schema_id: Option<&str>) -> Option<(String, String)> {
-    match (keyed_by, schema_id) {
-        (Some(k), Some(s)) if !k.eq_ignore_ascii_case(s) => Some((k.to_string(), s.to_string())),
-        _ => None,
-    }
-}
 
 /// "42s", "3m 05s", "1h 02m".
 pub fn format_duration(secs: i64) -> String {
@@ -715,7 +675,9 @@ impl PeekState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use quack_core::Column;
+    use quack_core::results::{safe_sheet_name, stale_banner};
+    use quack_core::{Column, Value};
+    use std::path::Path;
 
     fn schema() -> Schema {
         let en = |i, n: &str| Column { index: i, name: n.into(), kind: ColumnKind::Enum { options: vec!["Pass".into()] } };
@@ -921,6 +883,7 @@ mod tests {
 #[cfg(test)]
 mod project_tests {
     use super::*;
+    use quack_core::results::id_column_mismatch;
     use quack_core::{apply_overrides, infer_schema, Sheet};
     use std::collections::VecDeque;
 

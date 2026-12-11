@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/quack-core", "crates/quack-overlay", "crates/quack-cli"]
+members = ["crates/quack-core", "crates/quack-overlay", "crates/quack-cli", "crates/quack-ffi"]
 
 [workspace.package]
 edition = "2021"

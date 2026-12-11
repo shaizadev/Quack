@@ -9,6 +9,7 @@ use crate::art::{Art, Img};
 use crate::logic::{self, Action, DockInputs, Face, Key, PeekState, RunOutcome, Side, Status};
 use crate::runner::{Msg, Runner};
 use crate::setup::{self, Wizard};
+use crate::window::{MoveTrack, ResizeTrack};
 use crate::{theme, widgets};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -53,12 +54,6 @@ impl Notice {
 
 /// A dock drag handed to the window manager (`StartDrag`); we only learn where
 /// it ended by watching the outer rect settle.
-struct DockDrag {
-    last: Option<Pos2>,
-    moved: bool,
-    since: f64,
-}
-
 pub struct StartRun {
     pub suite: usize,
     pub env: usize,
@@ -122,11 +117,11 @@ pub struct QuackApp {
     pub(crate) info: Option<(Notice, f64)>,
     pub(crate) banner_open: bool,
     pub(crate) project_warn_open: bool,
-    mini: bool,
+    pub(crate) mini: bool,
     start_minimized: bool,
     side: Side,
     /// Outer position and inner size of the full overlay while minimized.
-    prev: Option<(Pos2, Vec2)>,
+    pub(crate) prev: Option<(Pos2, Vec2)>,
     /// Inner size to return to when the setup screens close.
     pre_setup_size: Option<Vec2>,
     /// Local edit buffers for text columns of `self.row`, committed lazily.
@@ -140,7 +135,13 @@ pub struct QuackApp {
     wink_until: Option<f64>,
     /// Row statuses when the overlay was minimized.
     seen: Vec<Status>,
-    drag: Option<DockDrag>,
+    /// A window move in progress (dock or full overlay).
+    pub(crate) drag: Option<MoveTrack>,
+    pub(crate) resizing: Option<ResizeTrack>,
+    /// Inner size of the full overlay as the user left it, saved between launches.
+    pub(crate) size: Option<Vec2>,
+    /// Saved size to apply once the window exists.
+    restore_size: Option<Vec2>,
     peek: PeekState,
     /// Row the strip was last scrolled to.
     strip_row: Option<usize>,
@@ -152,11 +153,30 @@ pub struct QuackApp {
     /// Asking once which browser to use: (text typed, row to run).
     pub(crate) ask_browser: Option<(String, usize)>,
     pub(crate) confirm_end: Option<f64>,
-    /// Free space below the content of the current screen, for fitting the window.
-    pub(crate) fit_slack: Option<f32>,
-    last_fit: Option<f32>,
     /// Resize to the setup size on the first frame (started with `--setup`).
     want_setup_size: bool,
+    /// The main window (library, editor, tour) is open.
+    pub(crate) main_open: bool,
+    pub(crate) doc: Option<crate::main_window::Doc>,
+    /// Step of the tour shown in the main window, if any.
+    pub(crate) tour: Option<usize>,
+    pub(crate) recent_sheets: Vec<PathBuf>,
+    /// A sheet has been opened or made once; until then the main window starts with the tour.
+    pub(crate) opened_once: bool,
+    /// A sheet the main window asked to test in the card (handled in the root's frame).
+    pub(crate) want_card: Option<PathBuf>,
+    pub(crate) card: crate::card::CardSettings,
+    /// When the card was last in use; it fades 600 ms after.
+    pub(crate) card_awake_at: f64,
+    pub(crate) card_shown: bool,
+    pub(crate) card_passthrough: bool,
+    /// After a result pick: (when, from which row) to move on to the next test case.
+    pub(crate) advance: Option<(f64, usize)>,
+    /// Results per sheet on disk, for the main window's progress bars.
+    pub(crate) progress: HashMap<PathBuf, Vec<Status>>,
+    /// The tour's practice card.
+    pub(crate) demo: crate::main_window::Demo,
+    pub(crate) card_settings_open: bool,
 }
 
 impl QuackApp {
@@ -188,6 +208,9 @@ impl QuackApp {
             wink_until: None,
             seen: vec![],
             drag: None,
+            resizing: None,
+            size: None,
+            restore_size: None,
             peek: PeekState::new(0.0),
             strip_row: None,
             cmd: None,
@@ -197,10 +220,24 @@ impl QuackApp {
             pw: None,
             ask_browser: None,
             confirm_end: None,
-            fit_slack: None,
-            last_fit: None,
             want_setup_size: false,
+            // Started without a sheet: the main window, with the card tucked away as the duck.
+            main_open: path.is_none(),
+            doc: None,
+            tour: None,
+            recent_sheets: vec![],
+            opened_once: false,
+            want_card: None,
+            card: Default::default(),
+            card_awake_at: 0.0,
+            card_shown: true,
+            card_passthrough: false,
+            advance: None,
+            progress: HashMap::new(),
+            demo: Default::default(),
+            card_settings_open: false,
         };
+        app.start_minimized = start_minimized || path.is_none();
         match path {
             Some(p) if p.is_dir() => {
                 if !app.open_project_at(&p) && app.error.is_none() {
@@ -245,16 +282,24 @@ impl QuackApp {
         if let Some(r) = s.get_string("recent_projects") {
             self.recent = r.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect();
         }
+        self.recent_sheets = s.get_string("recent_sheets").map(|r| r.lines().filter(|l| !l.is_empty()).map(PathBuf::from).collect()).unwrap_or_default();
+        self.opened_once = s.get_string("opened_sheet").is_some_and(|v| v == "1");
+        if self.main_open && !self.opened_once {
+            self.tour = Some(0);
+        }
+        self.card = crate::card::CardSettings::load(s);
+        // v2: the card's default dropped to Compact; earlier big sizes are not restored.
+        self.restore_size = s.get_string("window_size_v2").and_then(|v| logic::parse_size(&v)).map(|(w, h)| Vec2::new(w, h));
     }
 
     // ---------- navigation ----------
 
     pub(crate) fn set_screen(&mut self, ctx: &egui::Context, s: Screen) {
-        if self.screen == Screen::Setup && s != Screen::Setup {
-            if let Some(size) = self.pre_setup_size.take() {
-                ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
-            }
-            self.last_fit = None;
+        if self.screen == Screen::Setup
+            && s != Screen::Setup
+            && let Some(size) = self.pre_setup_size.take()
+        {
+            ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
         }
         if s == Screen::Setup && self.screen != Screen::Setup {
             let inner = ctx.input(|i| i.viewport().inner_rect).map_or(Self::FULL_SIZE, |r| r.size());
@@ -263,7 +308,6 @@ impl QuackApp {
         }
         self.screen = s;
         self.info = None;
-        self.fit_slack = None;
     }
 
     /// Open the project at or above `start`. Returns whether one was opened.
@@ -461,6 +505,10 @@ impl QuackApp {
                 self.info = None;
                 self.strip_row = None;
                 self.screen = Screen::Sheet;
+                self.remember(&path);
+                if let Some(sz) = self.card.sizes.get(&path.to_string_lossy().into_owned()).filter(|_| self.card.per_sheet) {
+                    self.restore_size = Some(crate::card::window_for(*sz));
+                }
             }
             Err(e) => {
                 let name = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -503,7 +551,7 @@ impl QuackApp {
         }
     }
 
-    fn go(&mut self, row: usize) {
+    pub(crate) fn go(&mut self, row: usize) {
         self.commit_all();
         if let Some(l) = &self.loaded {
             self.row = row.min(l.session.row_count().saturating_sub(1));
@@ -532,7 +580,7 @@ impl QuackApp {
         self.info = Some((n, self.now));
     }
 
-    fn set(&mut self, col: usize, v: Value) {
+    pub(crate) fn set(&mut self, col: usize, v: Value) {
         self.set_at(self.row, col, v);
     }
 
@@ -585,16 +633,6 @@ impl QuackApp {
         }
     }
 
-    fn set_result_option(&mut self, n: usize) {
-        let Some(l) = &self.loaded else { return };
-        let Some(col) = l.result_col else { return };
-        if let Some(ColumnKind::Enum { options }) = l.session.schema().columns.get(col).map(|c| &c.kind)
-            && let Some(o) = options.get(n).cloned()
-        {
-            self.set(col, Value::Choice(o));
-        }
-    }
-
     pub(crate) fn apply(&mut self, a: Action) {
         // Any action dismisses the last status; the action may set a new one.
         self.info = None;
@@ -604,7 +642,7 @@ impl QuackApp {
         match a {
             Action::Next => self.go(self.row + 1),
             Action::Prev => self.go(self.row.saturating_sub(1)),
-            Action::SetResult(n) => self.set_result_option(n),
+            Action::SetResult(n) => self.pick_result(n),
             Action::Undo => self.undo(),
             Action::Save => self.save(),
         }
@@ -803,18 +841,20 @@ impl QuackApp {
 
     // ---------- window and dock ----------
 
-    pub(crate) const FULL_SIZE: Vec2 = Vec2::new(420.0, 680.0);
+    /// A Compact card (320 × 236) plus its shadow; the smallest is a 220 × 48 pill.
+    pub(crate) const FULL_SIZE: Vec2 = Vec2::new(324.0, 248.0);
+    pub(crate) const MIN_SIZE: Vec2 = Vec2::new(224.0, 60.0);
     const SETUP_SIZE: Vec2 = Vec2::new(560.0, 720.0);
 
-    fn monitor(ctx: &egui::Context) -> (f32, f32) {
+    pub(crate) fn monitor(ctx: &egui::Context) -> (f32, f32) {
         ctx.input(|i| i.viewport().monitor_size).map_or((1920.0, 1080.0), |v| (v.x, v.y))
     }
 
-    fn outer(ctx: &egui::Context) -> Option<Rect> {
+    pub(crate) fn outer(ctx: &egui::Context) -> Option<Rect> {
         ctx.input(|i| i.viewport().outer_rect)
     }
 
-    fn toggle_mini(&mut self, ctx: &egui::Context) {
+    pub(crate) fn toggle_mini(&mut self, ctx: &egui::Context) {
         if self.screen == Screen::Setup {
             return;
         }
@@ -824,7 +864,7 @@ impl QuackApp {
         let mon = Self::monitor(ctx);
         let dock = Vec2::new(logic::DOCK_W, logic::DOCK_H);
         if self.mini {
-            ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(Vec2::new(320.0, 360.0)));
+            ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(Self::MIN_SIZE));
             let (pos, size) = self.prev.take().unwrap_or((Pos2::ZERO, Self::FULL_SIZE));
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(size));
             if let Some(o) = outer {
@@ -837,7 +877,6 @@ impl QuackApp {
                 ctx.send_viewport_cmd(ViewportCommand::OuterPosition(target));
             }
             self.mini = false;
-            self.last_fit = None;
         } else {
             let inner = ctx.input(|i| i.viewport().inner_rect);
             if let (Some(o), Some(i)) = (outer, inner) {
@@ -884,12 +923,12 @@ impl QuackApp {
         let mirror = logic::mirrored_for(self.side);
         let (peek_dx, face_dx) = logic::peek_offsets(self.side, t, rect.width());
         // Peeking: the art's edge is the window's (screen) edge.
-        self.art.paint_ex(ui, Img::Peek(face), rect.translate(Vec2::new(peek_dx, 0.0)), false, mirror, 1.0 - t);
+        self.art.paint_ex(ui, Img::Peek(face), rect.translate(Vec2::new(peek_dx, 0.0)), mirror, 1.0 - t);
         // Out: the full face slides in from that edge.
         let fs = 64.0;
         let fx = if self.side == Side::Right { rect.right() - fs - 4.0 } else { rect.left() + 4.0 };
         let face_rect = Rect::from_min_size(Pos2::new(fx + face_dx, rect.center().y - fs / 2.0 - 4.0), Vec2::splat(fs));
-        self.art.paint_ex(ui, Img::Face(face), face_rect, true, false, t);
+        self.art.paint_ex(ui, Img::Face(face), face_rect, false, t);
         if let Some(l) = &self.loaded {
             let (done, total) = logic::progress(&l.statuses);
             let p = ui.painter();
@@ -899,7 +938,6 @@ impl QuackApp {
             let pill = Rect::from_min_size(Pos2::new(x, rect.bottom() - 4.0 - size.y), size);
             let cr = CornerRadius::same(255);
             p.rect_filled(pill, cr, theme::DUCK);
-            p.rect_stroke(pill, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
             p.galley(pill.center() - g.size() / 2.0, g, theme::INK);
         }
         // Sleep and wink are driven by time, so wake up when they are due.
@@ -919,50 +957,13 @@ impl QuackApp {
         }
     }
 
-    /// Dragging hands the window to the window manager (no jitter from feeding
-    /// window-relative deltas back into the position). On release, snap to the
-    /// nearest side of the monitor the duck is on.
+    /// Dragging the duck moves the window; on release it docks to the nearest
+    /// side of the monitor it is on.
     fn dock_drag(&mut self, ctx: &egui::Context, resp: &egui::Response) {
-        if resp.drag_started() {
-            ctx.send_viewport_cmd(ViewportCommand::StartDrag);
-            self.drag = Some(DockDrag { last: None, moved: false, since: self.now });
-        }
-        let Some(d) = &mut self.drag else { return };
-        let pos = Self::outer(ctx).map(|o| o.min);
-        if pos != d.last {
-            d.moved |= d.last.is_some();
-            d.last = pos;
-            d.since = self.now;
-        }
-        let settled = d.moved && self.now - d.since > 0.35;
-        let gave_up = !d.moved && self.now - d.since > 1.5;
-        if resp.drag_stopped() && !d.moved {
-            // The window manager never moved it: nothing to snap.
-            self.drag = None;
-        } else if settled || (resp.drag_stopped() && d.moved) || gave_up {
-            self.drag = None;
-            if let Some(o) = Self::outer(ctx).filter(|_| !gave_up) {
-                let (side, (x, y)) = logic::snap_target((o.min.x, o.min.y), (logic::DOCK_W, logic::DOCK_H), Self::monitor(ctx), 0.0);
-                self.side = side;
-                ctx.send_viewport_cmd(ViewportCommand::OuterPosition(Pos2::new(x, y)));
-            }
-        } else {
-            ctx.request_repaint_after(Duration::from_millis(100));
-        }
-    }
-
-    /// Resize the window to the content, so there is no gap above the footer.
-    fn apply_fit(&mut self, ctx: &egui::Context) {
-        let Some(slack) = self.fit_slack.take() else { return };
-        if self.screen == Screen::Setup || self.mini {
-            return;
-        }
-        let Some(inner) = ctx.input(|i| i.viewport().inner_rect) else { return };
-        let max_h = (Self::monitor(ctx).1 - 120.0).clamp(480.0, 900.0);
-        let want = (inner.height() - slack).clamp(360.0, max_h).round();
-        if (want - inner.height()).abs() > 3.0 && self.last_fit != Some(want) {
-            self.last_fit = Some(want);
-            ctx.send_viewport_cmd(ViewportCommand::InnerSize(Vec2::new(inner.width(), want)));
+        if let Some(o) = self.track_move(ctx, resp) {
+            let (side, (x, y)) = logic::snap_target((o.min.x, o.min.y), (logic::DOCK_W, logic::DOCK_H), Self::monitor(ctx), 0.0);
+            self.side = side;
+            ctx.send_viewport_cmd(ViewportCommand::OuterPosition(Pos2::new(x, y)));
         }
     }
 
@@ -971,11 +972,8 @@ impl QuackApp {
     fn header(&mut self, ui: &mut Ui) {
         let ctx = ui.ctx().clone();
         let w = ui.available_width();
+        // Hover only: dragging the header's empty space falls through to the card, which moves the window.
         let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 30.0), Sense::hover());
-        let drag = ui.interact(rect, ui.scope_id().with("hdr"), Sense::click_and_drag());
-        if drag.drag_started() {
-            ctx.send_viewport_cmd(ViewportCommand::StartDrag);
-        }
         let rows = match (&self.loaded, self.screen) {
             (Some(l), Screen::Sheet) if l.session.row_count() > 0 => format!("Row {} of {}", self.row + 1, l.session.row_count()),
             (Some(_), Screen::Sheet) => "No rows".to_string(),
@@ -997,13 +995,13 @@ impl QuackApp {
         let mut left = ui.new_child(egui::UiBuilder::new().max_rect(left_rect).layout(egui::Layout::left_to_right(egui::Align::Center)));
         left.spacing_mut().item_spacing.x = 8.0;
         let (mark, _) = left.allocate_exact_size(Vec2::splat(28.0), Sense::hover());
-        self.art.paint(&left, Img::Mark, mark, false);
+        self.art.paint(&left, Img::Mark, mark);
         match self.screen {
             Screen::Welcome => {
-                left.label(RichText::new("Quack").font(theme::fredoka(17.0)));
+                left.label(RichText::new("Quack").font(theme::display(17.0)));
             }
             Screen::Setup => {
-                left.label(RichText::new("Set up a project").font(theme::fredoka(17.0)));
+                left.label(RichText::new("Set up a project").font(theme::display(17.0)));
             }
             _ => self.project_switcher(&mut left),
         }
@@ -1160,16 +1158,14 @@ impl QuackApp {
                         let cr = CornerRadius::same(7);
                         let p = ui.painter();
                         if i == self.row {
-                            // box-shadow: 0 0 0 2px duck, 0 0 0 4px outline
-                            p.rect_stroke(rect, cr, Stroke::new(2.0, theme::DUCK), StrokeKind::Outside);
-                            p.rect_stroke(rect.expand(2.0), CornerRadius::same(9), Stroke::new(2.0, theme::BROWN), StrokeKind::Outside);
+                            // Current row: ink ring.
+                            p.rect_stroke(rect.expand(1.0), CornerRadius::same(8), Stroke::new(2.0, theme::INK), StrokeKind::Outside);
                             if follow {
                                 ui.scroll_to_rect(rect.expand(6.0), None);
                             }
                         }
                         let p = ui.painter();
                         p.rect_filled(rect, cr, fill);
-                        p.rect_stroke(rect, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
                         p.text(rect.center(), Align2::CENTER_CENTER, i + 1, theme::nunito_b(12.0), fg);
                         if resp.clicked() {
                             jump = Some(i);
@@ -1189,32 +1185,8 @@ impl QuackApp {
     /// important first: set-aside session, orphaned edits, other ID column, no ID
     /// column, resumed edits.
     fn report_notice(&self) -> Option<(Notice, bool)> {
-        let l = self.loaded.as_ref()?;
-        let r = l.session.open_report();
-        if let Some(st) = &r.stale {
-            let f = st.path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-            let (head, body) = logic::stale_banner(&st.reason, &f);
-            return Some((Notice::new(Face::Worried, head, body), true));
-        }
-        if !r.orphaned.is_empty() {
-            let n = r.orphaned.len();
-            let head = if n == 1 { "1 edit has no row any more.".to_string() } else { format!("{n} edits have no row any more.") };
-            return Some((Notice::new(Face::Worried, head, "Their results are kept, not moved."), true));
-        }
-        if let Some((keyed, suite)) = logic::id_column_mismatch(r.id_column.as_deref(), l.session.schema().id_column().map(|c| c.name.as_str())) {
-            return Some((
-                Notice::new(Face::Worried, format!("Rows are keyed by {keyed}, but the ID column is {suite}."), "This run's log was started with the other column. Results stay with the rows they were logged for."),
-                true,
-            ));
-        }
-        if r.row_keys == quack_core::RowKeyStrategy::Position {
-            return Some((Notice::new(Face::Worried, "No ID column.", "Results follow row order, so don't re-sort this sheet."), true));
-        }
-        if r.resumed_edits > 0 {
-            let head = if r.resumed_edits == 1 { "Resumed 1 edit.".to_string() } else { format!("Resumed {} edits.", r.resumed_edits) };
-            return Some((Notice::new(Face::Happy, head, "Picking up where you left off."), false));
-        }
-        None
+        let n = quack_core::results::open_notice(&self.loaded.as_ref()?.session)?;
+        Some((Notice::new(if n.warn { Face::Worried } else { Face::Happy }, n.head, n.body), n.warn))
     }
 
     pub(crate) fn banners(&mut self, ui: &mut Ui) {
@@ -1258,7 +1230,7 @@ impl QuackApp {
         let mut commit = false;
         let mut changes: Vec<(usize, Value)> = vec![];
         let mut errs: Vec<String> = vec![];
-        let out = egui::ScrollArea::vertical().id_salt("body").auto_shrink([false, false]).show(ui, |ui| {
+        egui::ScrollArea::vertical().id_salt("body").auto_shrink([false, false]).show(ui, |ui| {
             ui.set_width(ui.available_width());
             // Row ID and read-only details form one group.
             ui.scope(|ui| {
@@ -1316,7 +1288,6 @@ impl QuackApp {
                 });
             }
         });
-        self.fit_slack = Some(out.inner_rect.height() - out.content_size.y);
         if let Some(e) = errs.pop() {
             self.error = Some(Notice::new(Face::Worried, "Couldn't read a cell.", e));
         }
@@ -1444,7 +1415,7 @@ impl QuackApp {
         let row = *row;
         let mut go = false;
         let mut cancel = false;
-        egui::Frame::new().fill(theme::INFO_TINT).stroke(Stroke::new(2.0, theme::BROWN)).corner_radius(CornerRadius::same(16)).inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
+        egui::Frame::new().fill(theme::INFO_TINT).corner_radius(CornerRadius::same(16)).inner_margin(egui::Margin::symmetric(12, 10)).show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.label(RichText::new("Which browser should Playwright use?").font(theme::nunito_xb(14.5)));
             widgets::muted(ui, "This row has no Browser value. Type a Playwright project name. Quack remembers it.");
@@ -1515,6 +1486,13 @@ impl eframe::App for QuackApp {
         storage.set_string("default_browsers", self.default_browsers.clone());
         let recent: Vec<String> = self.recent.iter().map(|p| p.to_string_lossy().into_owned()).collect();
         storage.set_string("recent_projects", recent.join("\n"));
+        if let Some(sz) = self.size {
+            storage.set_string("window_size_v2", format!("{},{}", sz.x, sz.y));
+        }
+        let sheets: Vec<String> = self.recent_sheets.iter().map(|p| p.to_string_lossy().into_owned()).collect();
+        storage.set_string("recent_sheets", sheets.join("\n"));
+        self.card.save(storage);
+        storage.set_string("opened_sheet", if self.opened_once { "1" } else { "0" }.into());
     }
 
     /// Closing from anywhere (Alt+F4, taskbar, the close button) keeps typed text
@@ -1531,7 +1509,22 @@ impl eframe::App for QuackApp {
         self.now = ctx.input(|i| i.time);
         self.frames += 1;
         if ctx.input(|i| i.viewport().close_requested()) {
-            self.on_exit();
+            // Quitting from the card must not lose unsaved edits in the main window.
+            if self.leave_doc() {
+                self.on_exit();
+            } else {
+                ctx.send_viewport_cmd(ViewportCommand::CancelClose);
+            }
+        }
+        self.main_window(&ctx);
+        self.card_settings_window(&ctx);
+        if let Some(p) = self.want_card.take() {
+            self.drop_run_for_quick();
+            self.open(p, None);
+            if self.mini {
+                self.toggle_mini(&ctx);
+            }
+            ctx.send_viewport_cmd(ViewportCommand::Focus);
         }
         if ctx.input(|i| !i.events.is_empty() || i.pointer.is_moving()) {
             self.active_at = self.now;
@@ -1541,6 +1534,20 @@ impl eframe::App for QuackApp {
             // Nothing has been looked at yet, so any recorded fail is news.
             self.toggle_mini(&ctx);
             self.seen.clear();
+            // The saved size is for when it opens again.
+            if let (Some(sz), Some(prev)) = (self.restore_size.take(), &mut self.prev) {
+                prev.1 = sz;
+            }
+        }
+        if !self.mini && !self.want_setup_size && self.screen != Screen::Setup {
+            if let Some(sz) = self.restore_size.take() {
+                ctx.send_viewport_cmd(ViewportCommand::InnerSize(sz.max(Self::MIN_SIZE)));
+            } else if let Some(r) = ctx.input(|i| i.viewport().inner_rect) {
+                if self.size != Some(r.size()) && self.card.per_sheet && let Some(l) = &self.loaded {
+                    self.card.sizes.insert(l.source.to_string_lossy().into_owned(), crate::card::card_in(r.size()));
+                }
+                self.size = Some(r.size());
+            }
         }
         if self.want_setup_size {
             // The window may not exist yet on the first frames: ask until it has the size.
@@ -1570,13 +1577,29 @@ impl eframe::App for QuackApp {
             return;
         }
         let full = ui.max_rect();
-        // Panel, with room right and below for the 5px sticker-lg shadow.
-        let panel = Rect::from_min_max(full.min + Vec2::splat(2.0), full.max - Vec2::splat(7.0));
-        let cr = CornerRadius::same(22);
+        // Quiet while the pointer is elsewhere: the whole card, shadow included, fades.
+        let alpha = self.card_alpha(&ctx);
+        ui.multiply_opacity(alpha);
+        self.tick_advance(&ctx);
+        let layout = crate::card::Preset::layout(crate::card::card_in(full.size()));
+        let sheet_open = self.screen == Screen::Sheet && self.row_count() > 0;
+        let pill = sheet_open && layout == crate::card::Preset::Pill;
+        let compact = sheet_open && layout == crate::card::Preset::Compact;
+        // White card on a soft floor shadow (brand: 0 14px 0 -6px), with room below for it.
+        let panel = Rect::from_min_max(full.min + Vec2::splat(2.0), full.max - Vec2::new(2.0, 10.0));
+        let cr = CornerRadius::same(if pill { 16 } else { 22 });
         let p = ui.painter();
-        p.rect_filled(panel.translate(Vec2::splat(5.0)), cr, theme::BROWN);
-        p.rect_filled(panel, cr, theme::CREAM);
-        p.rect_stroke(panel, cr, Stroke::new(3.0, theme::BROWN), StrokeKind::Inside);
+        p.rect_filled(panel.shrink(6.0).translate(Vec2::new(0.0, 14.0)), cr, theme::SHADOW);
+        p.rect_filled(panel, cr, theme::CARD);
+        // The card's background moves the window; widgets on it take their own clicks.
+        let card = ui.interact(panel, ui.scope_id().with("card"), Sense::click_and_drag());
+        self.move_and_snap(&ctx, &card);
+        if pill || compact {
+            let inner = if pill { panel.shrink2(Vec2::new(10.0, 4.0)) } else { panel.shrink2(Vec2::new(14.0, 12.0)) };
+            ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| if pill { self.pill_card(ui) } else { self.compact_card(ui) });
+            self.resize_grips(ui);
+            return;
+        }
         ui.scope_builder(egui::UiBuilder::new().max_rect(panel.shrink(14.0)), |ui| {
             self.header(ui);
             match self.screen {
@@ -1588,7 +1611,7 @@ impl eframe::App for QuackApp {
                 Screen::Summary => self.summary_screen(ui),
             }
         });
-        self.apply_fit(&ctx);
+        self.resize_grips(ui);
         if let Some(c) = self.cmd.take() {
             self.run_cmd(&ctx, c);
         }

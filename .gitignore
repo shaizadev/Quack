@@ -3,3 +3,9 @@
 *.quack.db-*
 *.stale-*.db
 *.results.csv
+
+# macOS app build output and generated bindings
+/macos/build/
+/macos/.build/
+/macos/Sources/Quack/Generated/
+/macos/Sources/quack_ffiFFI/quack_ffiFFI.h

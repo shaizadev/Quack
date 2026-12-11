@@ -1,6 +1,6 @@
-//! Overlay components, after brand/system/project/components (Button, ChoicePills,
-//! Checklist, Banner, Overlay header). Sticker style: flat fill, 2px brown
-//! outline, hard shadow.
+//! Overlay components, after the brand bible (brand/proposal): flat, outline-free
+//! rounded squares on the white card. Quiet controls are fog, the key action is
+//! duck, selected is ink, focus is a bill-orange ring.
 use eframe::egui::{self, Color32, CornerRadius, Pos2, Rect, Sense, Stroke, StrokeKind, Ui, Vec2};
 use quack_core::Value;
 
@@ -13,13 +13,11 @@ pub struct ChipStyle {
     pub fg: Color32,
     pub font: egui::FontId,
     pub min_h: f32,
-    /// Horizontal padding inside the outline.
+    /// Horizontal padding.
     pub pad: f32,
-    pub shadow: bool,
 }
 
-/// Sticker control. The 2px shadow lives in the gap and is not part of the layout
-/// size; pressing moves the body 2px into it and drops the shadow.
+/// Flat control: fog ones darken on hover, filled ones dim while pressed.
 pub fn chip(ui: &mut Ui, text: &str, st: &ChipStyle) -> egui::Response {
     let galley = ui.painter().layout_no_wrap(text.to_string(), st.font.clone(), st.fg);
     let size = Vec2::new(galley.size().x + 2.0 * (st.pad + 2.0), st.min_h);
@@ -27,30 +25,28 @@ pub fn chip(ui: &mut Ui, text: &str, st: &ChipStyle) -> egui::Response {
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let pressed = resp.is_pointer_button_down_on();
     let cr = CornerRadius::same(CONTROL_R);
-    let mut body = rect;
     let p = ui.painter();
-    if st.shadow && !pressed {
-        p.rect_filled(body.translate(Vec2::splat(2.0)), cr, theme::BROWN);
-    }
-    if pressed {
-        body = body.translate(Vec2::splat(2.0));
-    }
     let on = ui.is_enabled();
     let fade = |c: Color32| if on { c } else { c.gamma_multiply(0.45) };
-    let fill = if resp.hovered() && st.fill == Color32::WHITE { theme::INFO_TINT } else { st.fill };
-    p.rect_filled(body, cr, fade(fill));
-    p.rect_stroke(body, cr, Stroke::new(2.0, fade(theme::BROWN)), StrokeKind::Inside);
-    p.galley_with_override_text_color(body.center() - galley.size() / 2.0, galley, fade(st.fg));
+    let fill = if st.fill == theme::FOG && (resp.hovered() || pressed) {
+        theme::HOVER
+    } else if pressed {
+        st.fill.gamma_multiply(0.85)
+    } else {
+        st.fill
+    };
+    p.rect_filled(rect, cr, fade(fill));
+    p.galley_with_override_text_color(rect.center() - galley.size() / 2.0, galley, fade(st.fg));
     if resp.has_focus() {
         p.rect_stroke(rect.expand(2.0), CornerRadius::same(CONTROL_R + 2), Stroke::new(3.0, theme::FOCUS), StrokeKind::Outside);
     }
     resp
 }
 
-const CONTROL_R: u8 = 11;
+const CONTROL_R: u8 = 12;
 
 pub fn button(ui: &mut Ui, text: &str, primary: bool) -> egui::Response {
-    chip(ui, text, &ChipStyle { fill: if primary { theme::DUCK } else { Color32::WHITE }, fg: theme::INK, font: theme::fredoka(15.0), min_h: 38.0, pad: 14.0, shadow: true })
+    chip(ui, text, &ChipStyle { fill: if primary { theme::DUCK } else { theme::FOG }, fg: theme::INK, font: theme::display(15.0), min_h: 38.0, pad: 14.0 })
 }
 
 /// Enum field: pill buttons (selected = dark fill, white text), or a ComboBox for
@@ -77,7 +73,7 @@ pub fn enum_field(ui: &mut Ui, id: egui::Id, options: &[String], current: &Value
             ui.spacing_mut().item_spacing = Vec2::splat(4.0);
             for (i, o) in options.iter().enumerate() {
                 let on = sel == Some(i);
-                let st = ChipStyle { fill: if on { theme::INK } else { Color32::WHITE }, fg: if on { Color32::WHITE } else { theme::INK }, font: theme::nunito_b(14.0), min_h: 36.0, pad: 12.0, shadow: false };
+                let st = ChipStyle { fill: if on { theme::INK } else { theme::FOG }, fg: if on { Color32::WHITE } else { theme::INK }, font: theme::nunito_b(14.0), min_h: 36.0, pad: 12.0 };
                 if chip(ui, o, &st).clicked() {
                     out = Some(if on { Value::Empty } else { Value::Choice(o.clone()) });
                 }
@@ -94,8 +90,7 @@ pub fn tick(ui: &mut Ui, label: &str, on: bool, w: f32) -> bool {
     let b = Rect::from_min_size(rect.left_center() - Vec2::new(0.0, 9.0), Vec2::splat(18.0));
     let p = ui.painter();
     let cr = CornerRadius::same(5);
-    p.rect_filled(b, cr, if resp.hovered() { theme::INFO_TINT } else { Color32::WHITE });
-    p.rect_stroke(b, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
+    p.rect_filled(b, cr, if resp.hovered() { theme::HOVER } else { theme::FOG });
     if on {
         // The brand tick: M2 6 l3 3 5-6 on a 12px box, 2.4px green, round caps.
         let c = b.center();
@@ -179,19 +174,18 @@ pub fn info_line(ui: &mut Ui, name: &str, value: &str) {
 /// The row ID heading, Fredoka 600 19px.
 pub fn row_id(ui: &mut Ui, text: &str) {
     let mut job = egui::text::LayoutJob::default();
-    job.append(text, 0.0, egui::TextFormat { line_height: Some(21.0), ..egui::TextFormat::simple(theme::fredoka(19.0), theme::INK) });
+    job.append(text, 0.0, egui::TextFormat { line_height: Some(21.0), ..egui::TextFormat::simple(theme::display(19.0), theme::INK) });
     job.wrap.max_width = ui.available_width();
     ui.label(job);
 }
 
-/// 28x28 header icon button: white, 2px outline, radius 9. `glyph` 0 = minimize, 1 = close.
+/// 28x28 header icon button: fog, radius 9. `glyph` 0 = minimize, 1 = close.
 pub fn icon_button(ui: &mut Ui, glyph: u8) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(28.0), Sense::click());
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let p = ui.painter();
     let cr = CornerRadius::same(9);
-    p.rect_filled(rect, cr, if resp.hovered() { theme::INFO_TINT } else { Color32::WHITE });
-    p.rect_stroke(rect, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
+    p.rect_filled(rect, cr, if resp.hovered() { theme::HOVER } else { theme::FOG });
     let c = rect.center();
     let st = Stroke::new(2.2, theme::INK);
     if glyph == 0 {
@@ -212,7 +206,7 @@ pub fn banner(ui: &mut Ui, art: &mut Art, face: Face, warn: bool, head: &str, bo
     let mut dismissed = false;
     egui::Frame::new()
         .fill(if warn { theme::WARN_TINT } else { theme::INFO_TINT })
-        .stroke(Stroke::new(2.0, theme::BROWN))
+        
         .corner_radius(CornerRadius::same(16))
         .inner_margin(egui::Margin::symmetric(12, 10))
         .show(ui, |ui| {
@@ -222,7 +216,7 @@ pub fn banner(ui: &mut Ui, art: &mut Art, face: Face, warn: bool, head: &str, bo
             ui.horizontal_top(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
-                art.paint(ui, Img::Face(face), r, false);
+                art.paint(ui, Img::Face(face), r);
                 ui.allocate_ui_with_layout(Vec2::new(text_w, 0.0), egui::Layout::top_down(egui::Align::Min), |ui| {
                     ui.set_min_width(text_w);
                     ui.spacing_mut().item_spacing.y = 0.0;
@@ -243,8 +237,7 @@ pub fn banner(ui: &mut Ui, art: &mut Art, face: Face, warn: bool, head: &str, bo
                     let resp = resp.on_hover_text("Dismiss").on_hover_cursor(egui::CursorIcon::PointingHand);
                     let p = ui.painter();
                     let cr = CornerRadius::same(7);
-                    p.rect_filled(r, cr, if resp.hovered() { Color32::WHITE } else { Color32::TRANSPARENT });
-                    p.rect_stroke(r, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
+                    p.rect_filled(r, cr, if resp.hovered() { theme::HOVER } else { Color32::TRANSPARENT });
                     let st = Stroke::new(2.0, theme::INK);
                     p.line_segment([r.center() + Vec2::new(-3.5, -3.5), r.center() + Vec2::new(3.5, 3.5)], st);
                     p.line_segment([r.center() + Vec2::new(-3.5, 3.5), r.center() + Vec2::new(3.5, -3.5)], st);
@@ -261,7 +254,7 @@ pub fn small(s: &str) -> egui::RichText {
 
 /// Section heading, Fredoka 16.
 pub fn section(ui: &mut Ui, text: &str) {
-    ui.label(egui::RichText::new(text).font(theme::fredoka(16.0)));
+    ui.label(egui::RichText::new(text).font(theme::display(16.0)));
 }
 
 /// Muted explanatory line, wrapped.
@@ -276,7 +269,7 @@ pub fn pill_row(ui: &mut Ui, labels: &[String], selected: usize) -> Option<usize
         ui.spacing_mut().item_spacing = Vec2::splat(6.0);
         for (i, l) in labels.iter().enumerate() {
             let on = i == selected;
-            let st = ChipStyle { fill: if on { theme::INK } else { Color32::WHITE }, fg: if on { Color32::WHITE } else { theme::INK }, font: theme::nunito_b(14.0), min_h: 34.0, pad: 12.0, shadow: false };
+            let st = ChipStyle { fill: if on { theme::INK } else { theme::FOG }, fg: if on { Color32::WHITE } else { theme::INK }, font: theme::nunito_b(14.0), min_h: 34.0, pad: 12.0 };
             if chip(ui, l, &st).clicked() {
                 out = Some(i);
             }
@@ -300,23 +293,16 @@ pub fn text_input(ui: &mut Ui, id: egui::Id, buf: &mut String, hint: &str, width
 /// A big choice on the welcome screen. `accent` fills it duck yellow.
 pub fn choice_card(ui: &mut Ui, title: &str, desc: &str, badge: Option<&str>, accent: bool) -> egui::Response {
     let w = ui.available_width() - 4.0;
-    let tg = ui.painter().layout_no_wrap(title.to_string(), theme::fredoka(17.0), theme::INK);
+    let tg = ui.painter().layout_no_wrap(title.to_string(), theme::display(17.0), theme::INK);
     let dg = ui.painter().layout(desc.to_string(), theme::nunito(13.5), theme::INK, w - 28.0);
     let h = 14.0 + tg.size().y + 4.0 + dg.size().y + 14.0;
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
-    let pressed = resp.is_pointer_button_down_on();
     let cr = CornerRadius::same(16);
-    let mut body = rect;
+    let body = rect;
     let p = ui.painter();
-    if !pressed {
-        p.rect_filled(body.translate(Vec2::splat(3.0)), cr, theme::BROWN);
-    } else {
-        body = body.translate(Vec2::splat(3.0));
-    }
-    let fill = if accent { theme::DUCK } else if resp.hovered() { theme::INFO_TINT } else { Color32::WHITE };
+    let fill = if accent { theme::DUCK } else if resp.hovered() { theme::HOVER } else { theme::FOG };
     p.rect_filled(body, cr, fill);
-    p.rect_stroke(body, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
     let tpos = body.min + Vec2::new(14.0, 14.0);
     let tw = tg.size().x;
     p.galley(tpos, tg, theme::INK);
@@ -345,14 +331,13 @@ pub fn mono(size: f32) -> egui::FontId {
 
 /// Header project switcher: a pill with the project name and a small caret.
 pub fn switcher(ui: &mut Ui, text: &str, max_w: f32) -> egui::Response {
-    let g = ui.painter().layout_no_wrap(text.to_string(), theme::fredoka(15.0), theme::INK);
+    let g = ui.painter().layout_no_wrap(text.to_string(), theme::display(15.0), theme::INK);
     let w = (g.size().x + 14.0 + 22.0 + 8.0).min(max_w).max(60.0);
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 30.0), Sense::click());
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let p = ui.painter();
     let cr = CornerRadius::same(10);
-    p.rect_filled(rect, cr, if resp.hovered() { theme::INFO_TINT } else { Color32::WHITE });
-    p.rect_stroke(rect, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
+    p.rect_filled(rect, cr, if resp.hovered() { theme::HOVER } else { theme::FOG });
     let clip = Rect::from_min_max(rect.min, Pos2::new(rect.right() - 24.0, rect.bottom()));
     p.with_clip_rect(clip).galley(Pos2::new(rect.left() + 10.0, rect.center().y - g.size().y / 2.0), g, theme::INK);
     let c = Pos2::new(rect.right() - 14.0, rect.center().y + 1.0);
@@ -371,7 +356,7 @@ pub fn menu_item(ui: &mut Ui, text: &str, checked: bool) -> egui::Response {
     let resp = resp.on_hover_cursor(egui::CursorIcon::PointingHand);
     let p = ui.painter();
     if resp.hovered() {
-        p.rect_filled(rect, CornerRadius::same(8), theme::INFO_TINT);
+        p.rect_filled(rect, CornerRadius::same(8), theme::FOG);
     }
     if checked {
         let c = rect.left_center() + Vec2::new(14.0, 0.0);
@@ -387,10 +372,8 @@ pub fn count_tile(ui: &mut Ui, label: &str, n: usize, fill: Color32, fg: Color32
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, 62.0), Sense::hover());
     let p = ui.painter();
     let cr = CornerRadius::same(14);
-    p.rect_filled(rect.translate(Vec2::splat(2.0)), cr, theme::BROWN);
     p.rect_filled(rect, cr, fill);
-    p.rect_stroke(rect, cr, Stroke::new(2.0, theme::BROWN), StrokeKind::Inside);
-    p.text(rect.center() + Vec2::new(0.0, -9.0), egui::Align2::CENTER_CENTER, n, theme::fredoka(24.0), fg);
+    p.text(rect.center() + Vec2::new(0.0, -9.0), egui::Align2::CENTER_CENTER, n, theme::display(24.0), fg);
     p.text(rect.center() + Vec2::new(0.0, 16.0), egui::Align2::CENTER_CENTER, label, theme::nunito_xb(12.5), fg);
 }
 
