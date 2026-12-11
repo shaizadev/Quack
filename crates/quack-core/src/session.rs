@@ -774,15 +774,19 @@ impl Session {
         Ok(Some(cell))
     }
 
-    /// Rows whose editable cells are all empty, in order.
+    /// Rows the tester has not got to, in order: no result and nothing logged.
+    /// Without a result column, rows whose editable cells are all empty.
     pub fn untouched_rows(&self) -> Vec<usize> {
+        use crate::results::{result_column, value_status, Status};
+        let result = result_column(&self.schema);
         (0..self.sheet.rows.len())
             .filter(|&r| {
-                self.schema
-                    .columns
-                    .iter()
-                    .filter(|c| c.editable())
-                    .all(|c| matches!(self.value(r, c.index), Ok(Value::Empty)))
+                self.schema.columns.iter().filter(|c| c.editable()).all(|c| match self.value(r, c.index) {
+                    Ok(v) if result == Some(c.index) => value_status(&v) == Status::Empty,
+                    // Cells the sheet came with (a priority, a browser) are not the tester's work.
+                    Ok(v) => v == Value::Empty || (result.is_some() && !self.edits.contains_key(&(r, c.index))),
+                    Err(_) => false,
+                })
             })
             .collect()
     }

@@ -55,7 +55,7 @@ pub struct Suite {
     pub name: String,
     /// Path to the sheet, relative to the project root (or absolute).
     pub sheet: String,
-    /// Worksheet name; first sheet when missing.
+    /// Worksheet name; when missing, the first with an ID and a result column, else the first.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub worksheet: Option<String>,
     /// Column that identifies a test case. Always wins over inference.

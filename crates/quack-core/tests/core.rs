@@ -126,6 +126,47 @@ fn xlsx_import() {
     assert!(matches!(load(&p, &o), Err(Error::NoSuchSheet(_))));
 }
 
+#[test]
+fn workbook_opens_on_the_test_cases_not_the_cover() {
+    let d = TempDir::new().unwrap();
+    let p = d.path().join("plan.xlsx");
+    let mut wb = rust_xlsxwriter::Workbook::new();
+    let tabs: [(&str, &[&[&str]]); 3] = [
+        ("Start here", &[&["QA test plan"], &["Status", "Pick from the dropdown"]]),
+        ("Summary", &[&["QA: results"], &["Area", "Pass"]]),
+        ("Test cases", &[&["ID", "What to test", "Priority", "Status"], &["A-01", "Log in", "High", "Not run"], &["A-02", "Log out", "Low", "Pass"], &["A-03", "Sign up", "Low", "Not run"]]),
+    ];
+    for (name, rows) in tabs {
+        let ws = wb.add_worksheet();
+        ws.set_name(name).unwrap();
+        for (r, row) in rows.iter().enumerate() {
+            for (c, v) in row.iter().enumerate() {
+                ws.write_string(r as u32, c as u16, *v).unwrap();
+            }
+        }
+    }
+    wb.save(&p).unwrap();
+
+    let s = load_default(&p).unwrap();
+    assert_eq!(s.sheet_name.as_deref(), Some("Test cases"));
+    let sc = infer_schema(&s);
+    assert!(matches!(&sc.columns[3].kind, ColumnKind::Enum { options } if options == &["Pass", "Fail", "Blocked", "Skip"]));
+    let mut s = Session::open(s, sc, &d.path().join("s.db")).unwrap();
+    // "Not run" and the sheet's own Priority are not the tester's work.
+    assert_eq!(s.untouched_rows(), [0, 2]);
+    let sum = summarize(&s, None);
+    assert_eq!((sum.pass, sum.other, sum.untouched), (1, 0, 2));
+    s.set(0, 3, Value::Choice("Fail".into())).unwrap();
+    assert_eq!(s.untouched_rows(), [2]);
+
+    // Asking for the cover still gives the cover.
+    let o = LoadOptions { sheet: Some("Start here".into()), ..Default::default() };
+    assert_eq!(load(&p, &o).unwrap().sheet_name.as_deref(), Some("Start here"));
+    assert_eq!(quack_core::tabs(&p).unwrap(), ["Start here", "Summary", "Test cases"]);
+    assert_eq!(results::sheet_statuses(&p, Some("Start here")).unwrap().len(), 1);
+    assert_eq!(results::sheet_statuses(&p, None).unwrap().len(), 3);
+}
+
 // ---------- schema ----------
 
 #[test]

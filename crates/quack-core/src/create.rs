@@ -94,15 +94,19 @@ pub fn create_sheet(path: &Path, columns: &[NewColumn], rows: &[Vec<String>]) ->
     Ok(res?)
 }
 
+/// Columns, rows and the worksheet's name.
+pub type Table = (Vec<NewColumn>, Vec<Vec<String>>, Option<String>);
+
 /// A sheet as the editor sees it: column names without hints, kinds as the
-/// overlay would read them, and the cells as written (no session results).
-pub fn read_table(path: &Path, sheet: Option<&str>) -> Result<(Vec<NewColumn>, Vec<Vec<String>>)> {
+/// overlay would read them, the cells as written (no session results), and the
+/// worksheet they came from.
+pub fn read_table(path: &Path, sheet: Option<&str>) -> Result<Table> {
     let sh = crate::load(path, &crate::LoadOptions { sheet: sheet.map(String::from), ..Default::default() })?;
     let schema = crate::infer_schema(&sh);
     let cols = schema.columns.into_iter().map(|c| NewColumn { name: c.name, kind: c.kind }).collect();
     // Undo the formula guard Quack adds when it writes, so a round trip leaves text as typed.
     let rows = sh.rows.into_iter().map(|r| r.into_iter().map(|v| match v.strip_prefix('\'') { Some(t) if formula_like(t) => t.to_string(), _ => v }).collect()).collect();
-    Ok((cols, rows))
+    Ok((cols, rows, sh.sheet_name))
 }
 
 /// Add one test case at the end of the CSV at `path`, keeping its delimiter and
@@ -180,7 +184,7 @@ mod tests {
         let p = d.path().join("plan.csv");
         let rows = vec![vec!["TC-1".to_string(), "=SUM(1)".into(), "Pass".into(), "Totals; Tax".into(), "- step 3 fails".into()]];
         create_sheet(&p, &plan(), &rows).unwrap();
-        let (cols, back) = read_table(&p, None).unwrap();
+        let (cols, back, _) = read_table(&p, None).unwrap();
         assert_eq!(cols, plan());
         assert_eq!(back, rows);
     }

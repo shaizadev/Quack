@@ -60,6 +60,9 @@ pub(crate) struct Doc {
     rows: Vec<Vec<String>>,
     dirty: bool,
     error: Option<String>,
+    /// The worksheet shown, and all the workbook has; none for a CSV.
+    tab: Option<String>,
+    tabs: Vec<String>,
 }
 
 fn opts(s: &str) -> Vec<String> {
@@ -83,11 +86,13 @@ impl Doc {
             rows: vec![vec!["TC-1".into(), String::new(), String::new(), String::new(), String::new(), String::new()]],
             dirty: false,
             error: None,
+            tab: None,
+            tabs: vec![],
         }
     }
 
-    fn load(path: &Path) -> quack_core::Result<Self> {
-        let (cols, rows) = create::read_table(path, None)?;
+    fn load(path: &Path, tab: Option<&str>) -> quack_core::Result<Self> {
+        let (cols, rows, tab) = create::read_table(path, tab)?;
         let cols = cols
             .into_iter()
             .map(|c| match c.kind {
@@ -100,7 +105,7 @@ impl Doc {
             .collect::<Vec<_>>();
         let n = cols.len();
         let rows = rows.into_iter().map(|mut r| { r.resize(n, String::new()); r }).collect();
-        Ok(Doc { path: Some(path.to_path_buf()), name: stem(path), cols, rows, dirty: false, error: None })
+        Ok(Doc { path: Some(path.to_path_buf()), name: stem(path), cols, rows, dirty: false, error: None, tab, tabs: quack_core::tabs(path)? })
     }
 
     /// Excel and ODS are shown here but written only as a CSV copy.
@@ -132,6 +137,7 @@ impl Doc {
             Ok(()) => {
                 self.path = Some(path.to_path_buf());
                 self.name = stem(path);
+                (self.tab, self.tabs) = (None, vec![]);
                 self.dirty = false;
                 self.error = None;
                 true
@@ -158,7 +164,7 @@ fn stem(p: &Path) -> String {
 }
 
 const TOUR: [(Face, &str, &str); 6] = [
-    (Face::Open, "Hi, I'm Quack.", "Write your test sheet in this window. Then test it in a small card that floats over the app you're testing, one test case at a time."),
+    (Face::Hello, "Hi, I'm Quack.", "Write your test sheet in this window. Then test it in a small card that floats over the app you're testing, one test case at a time."),
     (Face::Think, "This is your test card.", "While you test, I sit over your app and stay quiet, so you can see through me. Point at me and I come forward."),
     (Face::Happy, "Try it.", "Pick a result with a click or the 1 to 4 keys. J and K move between test cases. After a pick I move on by myself."),
     (Face::Wink, "Make it yours.", "Drag any edge of the card to resize it: it snaps to Pill, Compact, Regular and Large. Ctrl+M tucks it into the screen edge. Set how faded it gets in the Test card panel."),
@@ -380,7 +386,7 @@ impl QuackApp {
             self.recent_sheets.retain(|x| *x != p);
         }
         if let Some(p) = open {
-            self.open_doc(&p);
+            self.open_doc(&p, None);
         }
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             if ui.link(RichText::new("Take the tour").font(theme::nunito_b(12.5)).color(theme::MUTED)).clicked() {
@@ -439,13 +445,13 @@ impl QuackApp {
                         sui.label(RichText::new(["Pill · 300 × 52", "Compact · 320 × 236", "Regular · 380 × 440"][i]).font(theme::nunito_xb(13.0)).color(theme::MUTED));
                     } else {
                         let (r, _) = sui.allocate_exact_size(Vec2::new(100.0, 160.0), Sense::hover());
-                        self.art.paint(&sui, Img::Peek(Face::Open), r);
+                        self.art.paint(&sui, Img::Peek, r);
                         sui.label(RichText::new("Tucked into the screen edge (Ctrl+M)").font(theme::nunito_xb(13.0)).color(theme::MUTED));
                     }
                 }
                 _ => {
                     let (r, _) = sui.allocate_exact_size(Vec2::splat(180.0), Sense::hover());
-                    self.art.paint(&sui, if step == 0 { Img::Hero } else { Img::Face(face) }, r);
+                    self.art.paint(&sui, Img::Face(face), r);
                 }
             }
             ui.add_space(12.0);
@@ -506,7 +512,7 @@ impl QuackApp {
         ui.vertical_centered(|ui| {
             ui.add_space((ui.available_height() - 320.0).max(0.0) / 2.0);
             let (r, _) = ui.allocate_exact_size(Vec2::splat(150.0), Sense::hover());
-            self.art.paint(ui, Img::Hero, r);
+            self.art.paint(ui, Img::Face(Face::Open), r);
             ui.label(RichText::new("Pick a sheet, or make one").font(theme::display(24.0)));
             widgets::muted(ui, "Write test cases here. Test them in the floating card, over the app you're testing.");
             ui.add_space(8.0);
@@ -526,6 +532,7 @@ impl QuackApp {
         let mut save = false;
         let mut test = false;
         let mut settings = false;
+        let mut tab = None;
         let results = self.doc.as_ref().and_then(|d| d.path.clone()).map(|p| self.statuses_for(&p)).unwrap_or_default();
         let Some(d) = self.doc.as_mut() else { return };
         let read_only = d.read_only();
@@ -533,6 +540,15 @@ impl QuackApp {
             ui.vertical(|ui| {
                 ui.label(RichText::new(format!("{}{}", d.title(), if d.dirty { " •" } else { "" })).font(theme::display(24.0)));
                 widgets::muted(ui, &d.path.as_ref().and_then(|p| p.parent()).map_or("Not saved yet".into(), |p| p.display().to_string()));
+                if d.tabs.len() > 1 {
+                    egui::ComboBox::from_id_salt("tab").selected_text(format!("Tab: {}", d.tab.as_deref().unwrap_or_default())).width(220.0).show_ui(ui, |ui| {
+                        for t in &d.tabs {
+                            if ui.selectable_label(d.tab.as_ref() == Some(t), t).clicked() && d.tab.as_ref() != Some(t) {
+                                tab = d.path.clone().zip(Some(t.clone()));
+                            }
+                        }
+                    });
+                }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 test = widgets::button(ui, "Test in the card", true).on_hover_text("Save, then open it in the floating card").clicked();
@@ -584,6 +600,10 @@ impl QuackApp {
         if settings {
             self.card_settings_open = true;
         }
+        if let Some((p, t)) = tab {
+            self.open_doc(&p, Some(&t));
+            return;
+        }
         if test {
             self.test_doc();
         }
@@ -600,20 +620,26 @@ impl QuackApp {
 
     fn pick_doc(&mut self) {
         if let Some(p) = rfd::FileDialog::new().add_filter("Spreadsheets", &["csv", "xlsx", "xls", "ods"]).pick_file() {
-            self.open_doc(&p);
+            self.open_doc(&p, None);
         }
     }
 
-    fn open_doc(&mut self, p: &Path) {
-        if self.doc.as_ref().and_then(|d| d.path.as_deref()) == Some(p) {
+    /// Open a sheet in the editor: `tab` of a workbook, else the tab last shown, else Quack's pick.
+    fn open_doc(&mut self, p: &Path, tab: Option<&str>) {
+        if tab.is_none() && self.doc.as_ref().and_then(|d| d.path.as_deref()) == Some(p) {
             self.tour = None;
             return;
         }
         if !self.leave_doc() {
             return;
         }
-        match Doc::load(p) {
+        let last = self.tabs.get(p).map(String::as_str);
+        // The tab last shown may be gone from the file by now.
+        match Doc::load(p, tab.or(last)).or_else(|e| if tab.is_none() && last.is_some() { Doc::load(p, None) } else { Err(e) }) {
             Ok(d) => {
+                if let Some(t) = &d.tab {
+                    self.tabs.insert(p.to_path_buf(), t.clone());
+                }
                 self.doc = Some(d);
                 self.tour = None;
                 self.remember(p);
@@ -684,20 +710,25 @@ impl QuackApp {
 
     /// Results for each listed sheet, read from disk (nothing is written).
     pub(crate) fn refresh_progress(&mut self) {
-        let live = self.loaded.as_ref().map(|l| l.source.clone());
         self.progress = self
             .recent_sheets
             .iter()
-            .filter(|p| Some(*p) != live.as_ref())
-            .filter_map(|p| quack_core::results::sheet_statuses(p).ok().map(|st| (p.clone(), st)))
+            .filter(|p| self.live(p).is_none())
+            .filter_map(|p| quack_core::results::sheet_statuses(p, self.tabs.get(p.as_path()).map(String::as_str)).ok().map(|st| (p.clone(), st)))
             .collect();
+    }
+
+    /// The card's sheet, if it is this file on the tab the main window shows.
+    fn live(&self, p: &Path) -> Option<&crate::app::Loaded> {
+        let tab = self.tabs.get(p);
+        self.loaded.as_ref().filter(|l| l.source == p && (tab.is_none() || tab == l.session.sheet().sheet_name.as_ref()))
     }
 
     /// A sheet's results: live from the card when it has the sheet open, else as last read.
     fn statuses_for(&self, p: &Path) -> Vec<Status> {
-        match &self.loaded {
-            Some(l) if l.source == p => l.statuses.clone(),
-            _ => self.progress.get(p).cloned().unwrap_or_default(),
+        match self.live(p) {
+            Some(l) => l.statuses.clone(),
+            None => self.progress.get(p).cloned().unwrap_or_default(),
         }
     }
 
@@ -710,15 +741,43 @@ impl QuackApp {
     }
 }
 
+/// Each column as wide as its longest value or its header, up to 360; longer text wraps.
+fn col_widths(ui: &Ui, d: &Doc) -> Vec<f32> {
+    let fit = |s: &str, font| ui.painter().layout_no_wrap(s.chars().take(400).collect(), font, theme::INK).size().x;
+    let cell = egui::TextStyle::Body.resolve(ui.style());
+    d.cols
+        .iter()
+        .enumerate()
+        .map(|(i, c)| {
+            // The name's field, and the kind menu next to the delete button.
+            let mut w = (fit(&c.name, theme::nunito_b(14.0)) + 20.0).max(fit(c.kind.label(), cell.clone()) + 80.0);
+            // Room to write in a sheet that can be edited.
+            if !d.read_only() && matches!(c.kind, Kind::Info | Kind::Text) {
+                w = w.max(140.0);
+            }
+            if c.kind == Kind::Checklist {
+                let items = opts(&c.options);
+                w = w.max(items.iter().map(|i| fit(i, cell.clone()) + 24.0).sum());
+            } else {
+                // Only the longest value is measured; a tenth more covers shorter ones with wider letters.
+                let longest = d.rows.iter().map(|r| r[i].as_str()).max_by_key(|v| v.len()).unwrap_or_default();
+                w = w.max(fit(longest, cell.clone()) * 1.1 + if c.kind == Kind::Choice { 44.0 } else { 20.0 });
+            }
+            w.min(360.0)
+        })
+        .collect()
+}
+
 /// The sheet as a grid: column setup in the first row, one test case per row after.
 fn grid(ui: &mut Ui, d: &mut Doc, results: &[Status]) {
-    let w = 200.0;
+    let widths = col_widths(ui, d);
     let mut remove_col = None;
     let mut remove_row = None;
     let mut changed = false;
-    egui::Grid::new("sheet").min_col_width(w).spacing(Vec2::new(10.0, 8.0)).striped(false).show(ui, |ui| {
+    egui::Grid::new("sheet").min_col_width(0.0).spacing(Vec2::new(10.0, 8.0)).striped(false).show(ui, |ui| {
         ui.label(RichText::new("#").font(theme::nunito_xb(13.0)));
         for (ci, c) in d.cols.iter_mut().enumerate() {
+            let w = widths[ci];
             ui.vertical(|ui| {
                 ui.set_width(w);
                 changed |= ui.add(egui::TextEdit::singleline(&mut c.name).desired_width(w).font(theme::nunito_b(14.0))).changed();
@@ -751,6 +810,7 @@ fn grid(ui: &mut Ui, d: &mut Doc, results: &[Status]) {
             ui.painter().rect_filled(r, CornerRadius::same(7), fill);
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, ri + 1, theme::nunito_b(12.0), fg);
             for (ci, c) in d.cols.iter().enumerate() {
+                let w = widths[ci];
                 let v = &mut row[ci];
                 match c.kind {
                     Kind::Choice => {
@@ -840,7 +900,7 @@ mod tests {
         d.rows[1][1] = "Log out".into();
         d.rows[1][4] = "Pass".into();
         assert!(d.save_to(&p));
-        let back = Doc::load(&p).unwrap();
+        let back = Doc::load(&p, None).unwrap();
         assert_eq!(back.cols.iter().map(|c| c.kind).collect::<Vec<_>>(), d.cols.iter().map(|c| c.kind).collect::<Vec<_>>());
         assert_eq!(back.rows, d.rows);
         assert_eq!(back.rows[1][0], "TC-2");

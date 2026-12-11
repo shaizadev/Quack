@@ -6,7 +6,7 @@ use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, RichText, Se
 use quack_core::{ColumnKind, LoadOptions, LoadedProject, RunInfo, Runs, Session, Value};
 
 use crate::art::{Art, Img};
-use crate::logic::{self, Action, DockInputs, Face, Key, PeekState, RunOutcome, Side, Status};
+use crate::logic::{self, Action, DockInputs, Face, Key, RunOutcome, Side, Status};
 use crate::runner::{Msg, Runner};
 use crate::setup::{self, Wizard};
 use crate::window::{MoveTrack, ResizeTrack};
@@ -142,7 +142,6 @@ pub struct QuackApp {
     pub(crate) size: Option<Vec2>,
     /// Saved size to apply once the window exists.
     restore_size: Option<Vec2>,
-    peek: PeekState,
     /// Row the strip was last scrolled to.
     strip_row: Option<usize>,
     pub(crate) cmd: Option<Cmd>,
@@ -174,6 +173,8 @@ pub struct QuackApp {
     pub(crate) advance: Option<(f64, usize)>,
     /// Results per sheet on disk, for the main window's progress bars.
     pub(crate) progress: HashMap<PathBuf, Vec<Status>>,
+    /// The tab last shown in the main window, per workbook.
+    pub(crate) tabs: HashMap<PathBuf, String>,
     /// The tour's practice card.
     pub(crate) demo: crate::main_window::Demo,
     pub(crate) card_settings_open: bool,
@@ -201,7 +202,7 @@ impl QuackApp {
             pre_setup_size: None,
             bufs: HashMap::new(),
             dirty: HashSet::new(),
-            art: Art::new(),
+            art: Art::default(),
             now: 0.0,
             frames: 0,
             active_at: 0.0,
@@ -211,7 +212,6 @@ impl QuackApp {
             resizing: None,
             size: None,
             restore_size: None,
-            peek: PeekState::new(0.0),
             strip_row: None,
             cmd: None,
             tester: std::env::var("USER").or_else(|_| std::env::var("USERNAME")).unwrap_or_default(),
@@ -234,6 +234,7 @@ impl QuackApp {
             card_passthrough: false,
             advance: None,
             progress: HashMap::new(),
+            tabs: HashMap::new(),
             demo: Default::default(),
             card_settings_open: false,
         };
@@ -319,7 +320,7 @@ impl QuackApp {
                 true
             }
             Err(e) => {
-                self.error = Some(Notice::new(Face::Worried, "Couldn't open that project.", e.to_string()));
+                self.error = Some(Notice::new(Face::Confused, "Couldn't open that project.", e.to_string()));
                 false
             }
         }
@@ -474,9 +475,13 @@ impl QuackApp {
     fn make_loaded(session: Session, source: PathBuf, sheet_arg: Option<String>, result_name: Option<&str>, run: Option<ActiveRun>) -> Loaded {
         let by_name = result_name.and_then(|n| session.schema().columns.iter().find(|c| c.name.eq_ignore_ascii_case(n.trim())).map(|c| c.index));
         let result_col = by_name.or_else(|| logic::result_column(session.schema()));
+        let mut file_name = source.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        if let Some(t) = &session.sheet().sheet_name {
+            file_name += &format!(" · {t}");
+        }
         let mut l = Loaded {
             session,
-            file_name: source.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+            file_name,
             source,
             sheet_arg,
             result_col,
@@ -513,8 +518,8 @@ impl QuackApp {
             Err(e) => {
                 let name = path.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                 self.error = Some(match e {
-                    quack_core::Error::Locked(_) => Notice::new(Face::Worried, "This sheet is already open in another Quack window.", "Close that window, or open a different sheet."),
-                    e => Notice::new(Face::Worried, format!("Couldn't open {name}."), e.to_string()),
+                    quack_core::Error::Locked(_) => Notice::new(Face::Confused, "This sheet is already open in another Quack window.", "Close that window, or open a different sheet."),
+                    e => Notice::new(Face::Confused, format!("Couldn't open {name}."), e.to_string()),
                 });
                 if let Some((p, s, row)) = prev
                     && let Ok(l) = Self::try_open(&p, s)
@@ -589,7 +594,12 @@ impl QuackApp {
         match l.session.set(row, col, v) {
             Ok(()) => {
                 self.error = None;
+                let before = l.statuses.get(row).copied();
                 l.refresh(row);
+                let streak = quack_core::results::pass_streak(&l.statuses, row);
+                if before != Some(Status::Pass) && streak > 0 && streak.is_multiple_of(10) {
+                    self.say(Notice::new(Face::Roll, format!("{streak} passes in a row."), ""));
+                }
             }
             Err(e) => self.error = Some(Notice::new(Face::Worried, "Couldn't log that edit.", e.to_string())),
         }
@@ -619,7 +629,13 @@ impl QuackApp {
                 self.error = None;
                 self.wink_until = Some(self.now + logic::WINK_SECS);
                 let name = out.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-                self.say(Notice::new(Face::Wink, "Results written.", format!("Saved as {name}, next to your sheet.")));
+                let left = l.result_col.map_or(0, |_| l.statuses.iter().filter(|s| **s == Status::Empty).count());
+                let saved = format!("Saved as {name}, next to your sheet.");
+                self.say(match left {
+                    0 => Notice::new(Face::Wink, "Results written.", saved),
+                    1 => Notice::new(Face::Nudge, "Results written.", format!("{saved} 1 row has no result yet.")),
+                    n => Notice::new(Face::Nudge, "Results written.", format!("{saved} {n} rows have no result yet.")),
+                });
             }
             Err(e) => self.error = Some(Notice::new(Face::Worried, "Couldn't write results.", e.to_string())),
         }
@@ -884,7 +900,6 @@ impl QuackApp {
             }
             self.seen = self.loaded.as_ref().map(|l| l.statuses.clone()).unwrap_or_default();
             self.active_at = self.now;
-            self.peek = PeekState::new(self.now);
             ctx.send_viewport_cmd(ViewportCommand::MinInnerSize(dock));
             ctx.send_viewport_cmd(ViewportCommand::InnerSize(dock));
             if let Some(o) = outer {
@@ -912,23 +927,8 @@ impl QuackApp {
         let ctx = ui.ctx().clone();
         let rect = ui.max_rect();
         let resp = ui.interact(rect, ui.scope_id().with("duck"), Sense::click_and_drag()).on_hover_cursor(egui::CursorIcon::PointingHand);
-        let reduce = ctx.global_style().animation_time <= 0.0 || std::env::var_os("QUACK_REDUCE_MOTION").is_some();
         let hovered = resp.hovered() || resp.dragged();
-        self.peek = self.peek.step(hovered, self.now, reduce);
-        let t = self.peek.t;
-        if self.peek.animating(hovered) && (t < 1.0 || !hovered) {
-            ctx.request_repaint_after(Duration::from_millis(16));
-        }
-        let face = self.dock_face();
-        let mirror = logic::mirrored_for(self.side);
-        let (peek_dx, face_dx) = logic::peek_offsets(self.side, t, rect.width());
-        // Peeking: the art's edge is the window's (screen) edge.
-        self.art.paint_ex(ui, Img::Peek(face), rect.translate(Vec2::new(peek_dx, 0.0)), mirror, 1.0 - t);
-        // Out: the full face slides in from that edge.
-        let fs = 64.0;
-        let fx = if self.side == Side::Right { rect.right() - fs - 4.0 } else { rect.left() + 4.0 };
-        let face_rect = Rect::from_min_size(Pos2::new(fx + face_dx, rect.center().y - fs / 2.0 - 4.0), Vec2::splat(fs));
-        self.art.paint_ex(ui, Img::Face(face), face_rect, false, t);
+        self.art.dock(ui, self.dock_face(), rect, self.side == Side::Left, hovered);
         if let Some(l) = &self.loaded {
             let (done, total) = logic::progress(&l.statuses);
             let p = ui.painter();
@@ -946,7 +946,7 @@ impl QuackApp {
         }
         let idle_left = logic::SLEEP_AFTER_SECS - (self.now - self.active_at);
         if idle_left > 0.0 {
-            ctx.request_repaint_after(Duration::from_secs_f64(idle_left.min(30.0) + 0.05));
+            ctx.request_repaint_after(Duration::from_secs_f64(idle_left + 0.05));
         }
         if self.pw_running() {
             ctx.request_repaint_after(Duration::from_millis(100));
@@ -1186,7 +1186,7 @@ impl QuackApp {
     /// column, resumed edits.
     fn report_notice(&self) -> Option<(Notice, bool)> {
         let n = quack_core::results::open_notice(&self.loaded.as_ref()?.session)?;
-        Some((Notice::new(if n.warn { Face::Worried } else { Face::Happy }, n.head, n.body), n.warn))
+        Some((Notice::new(if n.warn { Face::Worried } else { Face::Munch }, n.head, n.body), n.warn))
     }
 
     pub(crate) fn banners(&mut self, ui: &mut Ui) {
@@ -1520,7 +1520,8 @@ impl eframe::App for QuackApp {
         self.card_settings_window(&ctx);
         if let Some(p) = self.want_card.take() {
             self.drop_run_for_quick();
-            self.open(p, None);
+            let tab = self.tabs.get(&p).cloned();
+            self.open(p, tab);
             if self.mini {
                 self.toggle_mini(&ctx);
             }

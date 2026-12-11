@@ -67,6 +67,9 @@ final class SheetDoc: ObservableObject, Identifiable {
     @Published var rows: [Row] { didSet { dirty = true } }
     @Published var dirty = false
     @Published var error: String?
+    /// The workbook tab shown, and all it has; none for a CSV.
+    private(set) var tab: String?
+    private(set) var tabs: [String] = []
 
     /// Excel and ODS are read here but written only as a CSV copy.
     var readOnly: Bool { url.map { $0.pathExtension.lowercased() != "csv" } ?? false }
@@ -88,8 +91,10 @@ final class SheetDoc: ObservableObject, Identifiable {
     }
 
     /// Read a sheet from disk.
-    init(url: URL) throws {
-        let t = try readTable(path: url.path, sheet: nil)
+    init(url: URL, tab: String? = nil) throws {
+        let t = try readTable(path: url.path, sheet: tab)
+        self.tab = t.tab
+        tabs = t.tabs
         self.url = url
         name = url.deletingPathExtension().lastPathComponent
         let cols: [Column] = t.columns.map { c in
@@ -108,6 +113,27 @@ final class SheetDoc: ObservableObject, Identifiable {
 
     func options(_ c: Column) -> [String] {
         c.options.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    }
+
+    /// Each column as wide as its longest value or its header, up to 360; longer text wraps.
+    func columnWidths() -> [UUID: CGFloat] {
+        func fit(_ s: String, _ font: String, _ size: CGFloat) -> CGFloat {
+            (String(s.prefix(400)) as NSString).size(withAttributes: [.font: NSFont(name: "NunitoSans12ptExtraLight12pt-\(font)", size: size) ?? .systemFont(ofSize: size)]).width
+        }
+        return Dictionary(uniqueKeysWithValues: columns.map { c in
+            // The name's field, and the kind menu next to the delete button.
+            var w = max(fit(c.name, "Regular", 14.5) + 28, fit(c.kind.rawValue, "Bold", 13) + 60)
+            // Room to write in a sheet that can be edited.
+            if !readOnly && (c.kind == .info || c.kind == .text) { w = max(w, 140) }
+            if c.kind == .checklist {
+                w = max(w, options(c).reduce(4) { $0 + fit($1, "Bold", 12.5) * 1.1 + 22 })
+            } else {
+                // Only the longest value is measured; a tenth more covers shorter ones with wider letters.
+                let longest = rows.lazy.compactMap { $0.cells[c.id] }.max { $0.utf8.count < $1.utf8.count } ?? ""
+                w = max(w, fit(longest, c.kind == .id ? "ExtraBold" : "Regular", 14) * 1.1 + 24)
+            }
+            return (c.id, min(w.rounded(.up), 360))
+        })
     }
 
     var idColumn: Column? { columns.first { $0.kind == .id } }
@@ -151,6 +177,7 @@ final class SheetDoc: ObservableObject, Identifiable {
         }
         url = target
         name = target.deletingPathExtension().lastPathComponent
+        (tab, tabs) = (nil, [])
         error = nil
         dirty = false
         return true
@@ -176,6 +203,8 @@ final class MainState: ObservableObject {
     @Published var tourStep: Int?
     /// Results per sheet on disk, for progress bars; the card's open sheet uses its live statuses.
     @Published private var progress: [URL: [RowStatus]] = [:]
+    /// The tab last shown here, per workbook.
+    private(set) var tabs: [URL: String] = [:]
     var test: (URL) -> Void = { _ in }
     var saved: (URL) -> Void = { _ in }
     var openCardSettings: () -> Void = {}
@@ -187,16 +216,21 @@ final class MainState: ObservableObject {
         tourStep = UserDefaults.standard.bool(forKey: SheetModel.openedKey) ? nil : 0
     }
 
+    /// The card has this file open, on the tab shown here.
+    private func isLive(_ url: URL) -> Bool {
+        model.currentURL?.standardizedFileURL == url.standardizedFileURL && (tabs[url] == nil || tabs[url] == model.tab)
+    }
+
     func statuses(for url: URL) -> [RowStatus] {
-        if model.currentURL?.standardizedFileURL == url.standardizedFileURL { return model.statuses }
+        if isLive(url) { return model.statuses }
         return progress[url] ?? []
     }
 
     /// Read each listed sheet's results again (cheap: sheets are small, nothing is written).
     func refreshProgress() {
         var p: [URL: [RowStatus]] = [:]
-        for u in library.recent where model.currentURL?.standardizedFileURL != u.standardizedFileURL {
-            if let st = try? sheetStatuses(path: u.path) { p[u] = st }
+        for u in library.recent where !isLive(u) {
+            if let st = try? sheetStatuses(path: u.path, sheet: tabs[u]) { p[u] = st }
         }
         progress = p
     }
@@ -207,11 +241,15 @@ final class MainState: ObservableObject {
         tourStep = nil
     }
 
-    func open(_ url: URL) {
-        guard doc?.url != url else { tourStep = nil; return }
+    /// Open a sheet: `tab` of a workbook, else the tab last shown, else Quack's pick.
+    func open(_ url: URL, tab: String? = nil) {
+        guard tab != nil || doc?.url != url else { tourStep = nil; return }
         guard leaveDoc() else { return }
         do {
-            doc = try SheetDoc(url: url)
+            // The tab last shown may be gone from the file by now.
+            let d = try (try? SheetDoc(url: url, tab: tab ?? tabs[url])) ?? SheetDoc(url: url, tab: tab)
+            doc = d
+            tabs[url] = d.tab
             library.add(url)
             refreshProgress()
             tourStep = nil
@@ -278,6 +316,7 @@ final class MainState: ObservableObject {
 struct MainView: View {
     @ObservedObject var state: MainState
     @ObservedObject var library: Library
+    @State private var dropping = false
 
     var body: some View {
         NavigationSplitView {
@@ -290,14 +329,14 @@ struct MainView: View {
                 } else if let d = state.doc {
                     SheetEditor(doc: d, state: state, model: state.model).id(d.id)
                 } else {
-                    EmptyMain(state: state)
+                    EmptyMain(state: state, dropping: dropping)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Theme.fog)
         }
         .foregroundStyle(Theme.ink)
-        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+        .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
             _ = providers.first?.loadObject(ofClass: URL.self) { url, _ in
                 if let url { Task { @MainActor in state.open(url) } }
             }
@@ -361,10 +400,12 @@ struct Sidebar: View {
 
 struct EmptyMain: View {
     @ObservedObject var state: MainState
+    /// A file is being dragged over the window.
+    var dropping = false
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(nsImage: Art.image("quack-hero")).resizable().scaledToFit().frame(height: 150)
+            DuckView(dropping ? "curious" : "open", width: 158, height: 150)
             Text("Pick a sheet, or make one").font(Theme.display(24))
             Text("Write test cases here. Test them in the floating card, over the app you're testing.").font(Theme.text(14.5)).foregroundStyle(Theme.muted)
             HStack(spacing: 8) {
@@ -382,7 +423,6 @@ struct SheetEditor: View {
     @ObservedObject var doc: SheetDoc
     @ObservedObject var state: MainState
     @ObservedObject var model: SheetModel
-    private let cellWidth: CGFloat = 210
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -390,6 +430,12 @@ struct SheetEditor: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(doc.title + (doc.dirty ? " •" : "")).font(Theme.display(24)).lineLimit(1)
                     Text(doc.url?.deletingLastPathComponent().path ?? "Not saved yet").font(Theme.text(12.5)).foregroundStyle(Theme.muted).lineLimit(1).truncationMode(.middle)
+                    if doc.tabs.count > 1, let url = doc.url {
+                        Picker("Tab", selection: Binding(get: { doc.tab ?? "" }, set: { if $0 != doc.tab { state.open(url, tab: $0) } })) {
+                            ForEach(doc.tabs, id: \.self) { Text($0).tag($0) }
+                        }
+                        .pickerStyle(.menu).font(Theme.bold(12.5)).fixedSize()
+                    }
                 }
                 Spacer()
                 // Buttons keep one line; the title gives way.
@@ -405,7 +451,7 @@ struct SheetEditor: View {
                 .fixedSize()
             }
             if doc.readOnly {
-                BannerView(banner: Banner(face: "think", head: "Excel and ODS sheets aren't changed here.", body: "Save as CSV to edit a copy. You can still test this one in the card.", warn: false)) {}
+                BannerView(banner: Banner(face: "open", head: "Excel and ODS sheets aren't changed here.", body: "Save as CSV to edit a copy. You can still test this one in the card.", warn: false)) {}
             }
             if let e = doc.error {
                 BannerView(banner: Banner(face: "worried", head: "Couldn't save.", body: e, warn: true)) { doc.error = nil }
@@ -413,6 +459,7 @@ struct SheetEditor: View {
             // Results as logged in the card, by row, when they still line up with the editor's rows.
             let results: [RowStatus] = doc.url.map { state.statuses(for: $0) } ?? []
             let aligned = results.count == doc.rows.count && !doc.dirty
+            let widths = doc.columnWidths()
             if !results.isEmpty {
                 HStack(spacing: 8) {
                     StatTile(label: "Passed", count: results.filter { $0 == .pass }.count, color: Theme.pass)
@@ -433,7 +480,7 @@ struct SheetEditor: View {
                                     .help(st == .empty ? "No result yet" : "Result: \(String(describing: st).capitalized)")
                                 ForEach(doc.columns) { col in
                                     EditorCell(doc: doc, column: col, value: Binding(get: { row.cells[col.id] ?? "" }, set: { row.cells[col.id] = $0 }))
-                                        .frame(width: cellWidth, alignment: .leading)
+                                        .frame(width: widths[col.id], alignment: .leading)
                                 }
                                 IconButton(symbol: "xmark", help: "Delete this test case", size: 26) { doc.rows.removeAll { $0.id == row.id } }
                                     .disabled(doc.readOnly)
@@ -450,7 +497,7 @@ struct SheetEditor: View {
                             Text("#").font(Theme.xbold(13)).frame(width: 30, height: 32)
                             ForEach($doc.columns) { $col in
                                 ColumnHeader(column: $col, readOnly: doc.readOnly) { doc.columns.removeAll { $0.id == col.id } }
-                                    .frame(width: cellWidth, alignment: .leading)
+                                    .frame(width: widths[col.id], alignment: .leading)
                             }
                             Spacer().frame(width: 26)
                         }
@@ -538,7 +585,7 @@ struct EditorCell: View {
             TextField(column.kind == .id ? "ID" : column.name, text: $value, axis: .vertical)
                 .textFieldStyle(.plain)
                 .font(column.kind == .id ? Theme.xbold(14) : Theme.text(14))
-                .lineLimit(1...8)
+                .lineLimit(1...)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 5)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(column.kind.filledByTester ? Theme.fog.opacity(0.5) : .clear))

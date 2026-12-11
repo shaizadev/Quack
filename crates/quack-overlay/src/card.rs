@@ -377,24 +377,26 @@ impl QuackApp {
     }
 }
 
-/// Thin progress bars, one per row, coloured by result; the current row ringed.
-/// Returns the row under the pointer.
+/// Thin progress bars, one per row (or per few rows when they would not fit), coloured
+/// by result; the current one ringed. Returns the (first) row under the pointer.
 fn progress_bars(ui: &Ui, rect: Rect, statuses: &[Status], current: usize) -> Option<usize> {
-    let n = statuses.len().max(1) as f32;
     let gap = 3.0;
+    let bars = logic::bars(statuses, (rect.width() / (gap + 3.0)) as usize);
+    let now = bars.iter().rposition(|b| b.0 <= current);
+    let n = bars.len().max(1) as f32;
     let w = ((rect.width() - gap * (n - 1.0)) / n).max(1.0);
     let p = ui.painter();
     let mut hit = None;
     let pointer = ui.ctx().pointer_hover_pos();
-    for (i, st) in statuses.iter().enumerate() {
+    for (i, (row, st)) in bars.iter().enumerate() {
         let r = Rect::from_min_size(Pos2::new(rect.left() + i as f32 * (w + gap), rect.center().y - 3.0), Vec2::new(w, 6.0));
         let fill = if *st == Status::Empty { theme::FOG } else { theme::status_fill(*st).0 };
         p.rect_filled(r, CornerRadius::same(3), fill);
-        if i == current {
+        if Some(i) == now {
             p.rect_stroke(r.expand(2.0), CornerRadius::same(4), Stroke::new(2.0, theme::INK), StrokeKind::Outside);
         }
         if pointer.is_some_and(|q| r.expand2(Vec2::new(gap / 2.0, 6.0)).contains(q)) {
-            hit = Some(i);
+            hit = Some(*row);
         }
     }
     hit
