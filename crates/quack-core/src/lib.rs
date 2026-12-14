@@ -17,6 +17,7 @@ mod import;
 mod project;
 pub mod results;
 pub mod create;
+pub mod motion;
 mod run;
 mod schema;
 mod session;
@@ -24,7 +25,7 @@ mod session;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-pub use import::{load, LoadOptions, Limits};
+pub use import::{load, tabs, LoadOptions, Limits};
 pub use schema::{infer_schema, parse_header_hint};
 pub use project::{
     apply_overrides, command_argv, detect, discover, expand, Automation, BuildSource, ColumnOverride, Detection,

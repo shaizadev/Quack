@@ -57,7 +57,8 @@ impl Default for Limits {
 
 #[derive(Debug, Clone, Default)]
 pub struct LoadOptions {
-    /// Worksheet to read; first sheet when `None`. Ignored for CSV.
+    /// Worksheet to read. When `None`: the first one with an ID and a result
+    /// column (so a cover page is passed over), else the first. Ignored for CSV.
     pub sheet: Option<String>,
     pub limits: Limits,
 }
@@ -65,6 +66,32 @@ pub struct LoadOptions {
 /// Read a `.csv`, `.xlsx`, `.xls` or `.ods` file. The first non-empty row is
 /// the header. Fully empty trailing rows are dropped; short rows are padded.
 pub fn load(path: &Path, opts: &LoadOptions) -> Result<Sheet> {
+    let (first, tabs) = load_one(path, opts)?;
+    if opts.sheet.is_some() || tabs.len() < 2 || first.as_ref().is_ok_and(is_plan) {
+        return first;
+    }
+    // shortcut: looks at 20 more tabs, each re-reading the file; raise it if a real plan sits deeper.
+    tabs.into_iter()
+        .skip(1)
+        .take(20)
+        .filter_map(|n| load_one(path, &LoadOptions { sheet: Some(n), ..opts.clone() }).and_then(|(s, _)| s).ok())
+        .find(is_plan)
+        .map_or(first, Ok)
+}
+
+/// The worksheets of a workbook, in order; none for a CSV.
+pub fn tabs(path: &Path) -> Result<Vec<String>> {
+    Ok(load_one(path, &LoadOptions::default())?.1)
+}
+
+/// Looks like test cases: rows with an ID and a result to fill.
+fn is_plan(s: &Sheet) -> bool {
+    let schema = crate::infer_schema(s);
+    !s.rows.is_empty() && schema.id_column().is_some() && crate::results::result_column(&schema).is_some()
+}
+
+/// One worksheet, and the names of all of them.
+fn load_one(path: &Path, opts: &LoadOptions) -> Result<(Result<Sheet>, Vec<String>)> {
     let ext = path
         .extension()
         .and_then(|e| e.to_str())
@@ -80,11 +107,14 @@ pub fn load(path: &Path, opts: &LoadOptions) -> Result<Sheet> {
     if size > lim.max_bytes {
         return Err(Error::TooLarge(format!("{size} bytes exceeds limit of {}", lim.max_bytes)));
     }
-    let (raw, sheet_name) = match kind {
-        Kind::Csv => (read_csv(path, &lim)?, None),
-        Kind::Book => read_book(path, opts)?,
+    let (raw, sheet_name, tabs) = match kind {
+        Kind::Csv => (read_csv(path, &lim)?, None, Vec::new()),
+        Kind::Book => {
+            let (raw, name, tabs) = read_book(path, opts)?;
+            (raw, Some(name), tabs)
+        }
     };
-    build(path, raw, sheet_name, &lim)
+    Ok((build(path, raw, sheet_name, &lim), tabs))
 }
 
 enum Kind {
@@ -389,7 +419,10 @@ fn balanced_fields(line: &[u8], delim: u8) -> bool {
 
 // ---------- workbooks ----------
 
-fn read_book(path: &Path, opts: &LoadOptions) -> Result<(Vec<Vec<String>>, Option<String>)> {
+/// A worksheet's cells, its name, and the names of all the workbook's worksheets.
+type Book = (Vec<Vec<String>>, String, Vec<String>);
+
+fn read_book(path: &Path, opts: &LoadOptions) -> Result<Book> {
     let mut magic = Vec::with_capacity(8);
     File::open(path)?.take(8).read_to_end(&mut magic)?;
     if magic.starts_with(b"PK\x03\x04") {
@@ -402,37 +435,38 @@ fn read_book(path: &Path, opts: &LoadOptions) -> Result<(Vec<Vec<String>>, Optio
     }
 }
 
-fn pick_sheet(names: Vec<String>, want: &Option<String>) -> Result<String> {
-    match want {
-        Some(n) if names.contains(n) => Ok(n.clone()),
-        Some(n) => Err(Error::NoSuchSheet(n.clone())),
-        None => names.into_iter().next().ok_or(Error::Empty),
-    }
+fn pick_sheet(names: Vec<String>, want: &Option<String>) -> Result<(String, Vec<String>)> {
+    let name = match want {
+        Some(n) if names.contains(n) => n.clone(),
+        Some(n) => return Err(Error::NoSuchSheet(n.clone())),
+        None => names.first().cloned().ok_or(Error::Empty)?,
+    };
+    Ok((name, names))
 }
 
-fn read_xlsx(path: &Path, opts: &LoadOptions) -> Result<(Vec<Vec<String>>, Option<String>)> {
+fn read_xlsx(path: &Path, opts: &LoadOptions) -> Result<Book> {
     use calamine::Reader;
     let lim = &opts.limits;
     let mut wb: calamine::Xlsx<_> = calamine::open_workbook(path).map_err(sp)?;
-    let name = pick_sheet(wb.sheet_names(), &opts.sheet)?;
+    let (name, tabs) = pick_sheet(wb.sheet_names(), &opts.sheet)?;
     let mut cells = wb.worksheet_cells_reader(&name).map_err(sp)?;
     let mut sparse = Sparse::new(lim);
     while let Some(cell) = cells.next_cell().map_err(sp)? {
         let (r, c) = cell.get_position();
         sparse.push(r, c, render_ref(cell.get_value(), lim.max_cell_chars))?;
     }
-    Ok((sparse.into_rows(), Some(name)))
+    Ok((sparse.into_rows(), name, tabs))
 }
 
-fn read_ods(path: &Path, opts: &LoadOptions) -> Result<(Vec<Vec<String>>, Option<String>)> {
+fn read_ods(path: &Path, opts: &LoadOptions) -> Result<Book> {
     use calamine::Reader;
     let mut wb: calamine::Ods<_> = calamine::open_workbook(path).map_err(sp)?;
-    let name = pick_sheet(wb.sheet_names(), &opts.sheet)?;
+    let (name, tabs) = pick_sheet(wb.sheet_names(), &opts.sheet)?;
     let range = wb.worksheet_range(&name).map_err(sp)?;
-    Ok((range_rows(&range, &opts.limits)?, Some(name)))
+    Ok((range_rows(&range, &opts.limits)?, name, tabs))
 }
 
-fn read_xls(path: &Path, opts: &LoadOptions) -> Result<(Vec<Vec<String>>, Option<String>)> {
+fn read_xls(path: &Path, opts: &LoadOptions) -> Result<Book> {
     use calamine::Reader;
     let lim = &opts.limits;
     check_biff(path, lim)?;
@@ -442,9 +476,9 @@ fn read_xls(path: &Path, opts: &LoadOptions) -> Result<(Vec<Vec<String>>, Option
         calamine::XlsError::CellLimitExceeded { .. } => too_many_cells(lim),
         e => sp(e),
     })?;
-    let name = pick_sheet(wb.sheet_names(), &opts.sheet)?;
+    let (name, tabs) = pick_sheet(wb.sheet_names(), &opts.sheet)?;
     let range = wb.worksheet_range(&name).map_err(sp)?;
-    Ok((range_rows(&range, lim)?, Some(name)))
+    Ok((range_rows(&range, lim)?, name, tabs))
 }
 
 fn range_rows(range: &calamine::Range<calamine::Data>, lim: &Limits) -> Result<Vec<Vec<String>>> {

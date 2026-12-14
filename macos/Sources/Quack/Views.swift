@@ -13,6 +13,7 @@ struct OverlayActions {
 struct OverlayView: View {
     @ObservedObject var model: SheetModel
     let actions: OverlayActions
+    @State private var dropping = false
 
     var body: some View {
         GeometryReader { geo in
@@ -43,7 +44,7 @@ struct OverlayView: View {
                             case .sheet where model.session != nil:
                                 SheetBody(model: model, actions: actions)
                             default:
-                                Welcome(model: model, actions: actions, small: layout == .pill || layout == .compact)
+                                Welcome(model: model, actions: actions, small: layout == .pill || layout == .compact, dropping: dropping)
                             }
                         }
                         .padding(16)
@@ -53,7 +54,7 @@ struct OverlayView: View {
         }
         .padding(EdgeInsets(top: 2, leading: 2, bottom: 14, trailing: 2))
         .foregroundStyle(Theme.ink)
-        .onDrop(of: [.fileURL], isTargeted: nil) { providers in
+        .onDrop(of: [.fileURL], isTargeted: $dropping) { providers in
             _ = providers.first?.loadObject(ofClass: URL.self) { url, _ in
                 if let url { Task { @MainActor in model.open(url) } }
             }
@@ -96,11 +97,13 @@ struct CompactCard: View {
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
+                let bars = model.bars(max: 30)
+                let now = bars.last { $0.row <= model.row }?.row
                 HStack(spacing: 3) {
-                    ForEach(Array(model.statuses.enumerated()), id: \.offset) { i, st in
+                    ForEach(bars, id: \.row) { row, st in
                         Capsule().fill(st == .empty ? Theme.fog : Theme.status(st).fill).frame(height: 6)
-                            .overlay { if i == model.row { Capsule().stroke(Theme.ink, lineWidth: 2).padding(-2) } }
-                            .onTapGesture { model.go(i) }
+                            .overlay { if row == now { Capsule().stroke(Theme.ink, lineWidth: 2).padding(-2) } }
+                            .onTapGesture { model.go(row) }
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -301,12 +304,13 @@ struct BannerView: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(nsImage: Art.image("face-\(banner.face)")).resizable().scaledToFit().frame(width: 40, height: 40)
+            DuckView(banner.face, width: 40, height: 40)
             VStack(alignment: .leading, spacing: 0) {
                 Text(banner.head).font(Theme.xbold(14.5))
                 if !banner.body.isEmpty { Text(banner.body).font(Theme.text(14.5)) }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            // Without a minimum the text asks for a letter per line, and the main window grows to fit that.
+            .frame(minWidth: 160, maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
             IconButton(symbol: "xmark", help: "Dismiss", size: 22, action: dismiss)
         }
@@ -430,12 +434,14 @@ struct Welcome: View {
     @ObservedObject var model: SheetModel
     let actions: OverlayActions
     var small = false
+    /// A file is being dragged over the card.
+    var dropping = false
 
     var body: some View {
         VStack(spacing: 14) {
             Banners(model: model)
             Spacer(minLength: 0)
-            if !small { Image(nsImage: Art.image("quack-hero")).resizable().scaledToFit().frame(height: 150) }
+            if !small { DuckView(dropping ? "curious" : "open", width: 158, height: 150) }
             Text(small ? "No sheet open" : "Welcome to Quack").font(Theme.display(small ? 18 : 24))
             if !small { Text("Open a test sheet (CSV, Excel or ODS) and test it one row at a time. Write and edit sheets in the Quack window.")
                 .font(Theme.text(14.5)).foregroundStyle(Theme.muted).multilineTextAlignment(.center) }
@@ -546,27 +552,16 @@ struct DockView: View {
 
     var body: some View {
         ZStack(alignment: left ? .bottomTrailing : .bottomLeading) {
-            Group {
-                if hover {
-                    Image(nsImage: Art.image("face-\(model.face)")).resizable().scaledToFit().padding(4)
-                        .transition(.move(edge: left ? .leading : .trailing).combined(with: .opacity))
-                } else {
-                    Image(nsImage: Art.image("peek-\(model.face)")).resizable().scaledToFit()
-                        .scaleEffect(x: left ? -1 : 1)
-                        .transition(.opacity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            DockDuck(mood: model.face, left: left, hover: hover, entrance: model.dockings)
             if model.rowCount > 0 {
-                Text("\(model.done)/\(model.rowCount)").font(Theme.xbold(12))
+                Text("\(model.done)/\(model.rowCount)").font(Theme.xbold(12)).foregroundStyle(Theme.ink)
                     .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(Theme.duck))
                     .padding(4)
             }
             WindowDragArea(makesKey: false, onClick: restore)
         }
-        .animation(.easeOut(duration: 0.18), value: hover)
-        .onHover { hover = $0 }
+        .onHover { hover = $0; model.stayAwake() }
         .help("Open Quack")
     }
 }

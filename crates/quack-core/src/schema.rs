@@ -133,7 +133,9 @@ fn infer_kind(name: &str, vals: &[&str], have_id: bool) -> ColumnKind {
             options.push(seen.cloned().unwrap_or_else(|| d.to_string()));
         }
         for o in distinct {
-            if !options.iter().any(|x| x.eq_ignore_ascii_case(&o)) {
+            // "Not run" and the like mean no result: nothing to pick.
+            let placeholder = crate::results::status_of(&o) == crate::results::Status::Empty;
+            if !placeholder && !options.iter().any(|x| x.eq_ignore_ascii_case(&o)) {
                 options.push(o);
             }
         }

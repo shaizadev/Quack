@@ -51,7 +51,7 @@ struct TourView: View {
     @State private var demo = DemoState()
 
     private static let pages: [(face: String, title: String, body: String)] = [
-        ("open", "Hi, I'm Quack.", "Write your test sheet in this window. Then test it in a small card that floats over the app you're testing, one test case at a time."),
+        ("hello", "Hi, I'm Quack.", "Write your test sheet in this window. Then test it in a small card that floats over the app you're testing, one test case at a time."),
         ("think", "This is your test card.", "While you test, I sit over your app and stay quiet, so you can see through me. Point at me and I come forward."),
         ("happy", "Try it.", "Pick a result with a click or the 1 to 4 keys. J and K move between test cases. After a pick I move on by myself."),
         ("wink", "Make it yours.", "Drag any edge of the card to resize it: it snaps to Pill, Compact, Regular and Large. ⌘M tucks it into the screen edge. Set how faded it gets in the Test card panel."),
@@ -69,13 +69,13 @@ struct TourView: View {
                 case 1: FadingDemo()
                 case 2: DemoCard(demo: $demo, size: .compact, opacity: 1).focusable().focusEffectDisabled().onKeyPress { demo.key($0.characters) }
                 case 3: SizesDemo()
-                default: Image(nsImage: Art.image(step == 0 ? "quack-hero" : "face-\(page.face)")).resizable().scaledToFit().frame(height: 170)
+                default: DuckView(page.face, width: 179, height: 170)
                 }
             }
             .frame(height: 300)
             HStack(alignment: .top, spacing: 14) {
                 if step != 0 {
-                    Image(nsImage: Art.image("face-\(step == 2 ? demo.face : page.face)")).resizable().scaledToFit().frame(width: 76, height: 72)
+                    DuckView(step == 2 ? demo.face : page.face, width: 76, height: 72)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(page.title).font(Theme.display(26))
@@ -264,7 +264,7 @@ struct SizesDemo: View {
                     if let p = Self.order[i] {
                         DemoCard(demo: $demo, size: p, opacity: 1).scaleEffect(p == .regular ? 0.62 : 0.8)
                     } else {
-                        Image(nsImage: Art.image("peek-open")).resizable().scaledToFit().frame(height: 150)
+                        DockDuck(mood: "open", left: false, hover: false, entrance: 0).frame(width: 93, height: 150)
                     }
                 }
                 .frame(height: 260)

@@ -16,12 +16,14 @@ pub enum Status {
 }
 
 /// Map a result cell's text to a status (case-insensitive, prefix match).
+/// Placeholders like `Not run` mean no result yet.
 pub fn status_of(text: &str) -> Status {
     let t = text.trim().to_lowercase();
     if t.is_empty() {
         return Status::Empty;
     }
     match t.as_str() {
+        "not run" | "not started" | "not tested" | "untested" | "to do" | "todo" | "pending" => Status::Empty,
         s if s.starts_with("pass") => Status::Pass,
         s if s.starts_with("fail") => Status::Fail,
         s if s.starts_with("block") => Status::Blocked,
@@ -153,8 +155,8 @@ pub fn open_notice(session: &crate::Session) -> Option<OpenNotice> {
 /// session (the sheet list, the editor). A sheet never tested has no store,
 /// and none is made: every row is `Empty`. Fails with `Error::Locked` while a
 /// card has the sheet open; the caller then has the live statuses.
-pub fn sheet_statuses(path: &Path) -> crate::Result<Vec<Status>> {
-    let sh = crate::load(path, &crate::LoadOptions::default())?;
+pub fn sheet_statuses(path: &Path, sheet: Option<&str>) -> crate::Result<Vec<Status>> {
+    let sh = crate::load(path, &crate::LoadOptions { sheet: sheet.map(String::from), ..Default::default() })?;
     let store = sh.store_path();
     let schema = crate::infer_schema(&sh);
     let rc = result_column(&schema);
@@ -170,16 +172,56 @@ pub fn sheet_statuses(path: &Path) -> crate::Result<Vec<Status>> {
     Ok((0..s.row_count()).map(|r| s.value(r, c).map(|v| value_status(&v)).unwrap_or(Status::Empty)).collect())
 }
 
+/// Progress for all rows in at most `max` bars: each bar's first row and
+/// status. A bar over several rows is a fail if any failed, else empty until all are done.
+pub fn bars(statuses: &[Status], max: usize) -> Vec<(usize, Status)> {
+    let (n, m) = (statuses.len(), statuses.len().min(max.max(1)));
+    (0..m)
+        .map(|i| {
+            let rows = &statuses[i * n / m..(i + 1) * n / m];
+            let st = [Status::Fail, Status::Empty].into_iter().find(|s| rows.contains(s)).unwrap_or(rows[0]);
+            (i * n / m, st)
+        })
+        .collect()
+}
+
+/// How many rows in a row passed, ending at `row`.
+pub fn pass_streak(statuses: &[Status], row: usize) -> usize {
+    statuses.iter().take(row + 1).rev().take_while(|s| **s == Status::Pass).count()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bars_group_rows_when_there_are_too_many() {
+        use Status::*;
+        assert_eq!(bars(&[Pass, Empty], 40), [(0, Pass), (1, Empty)]);
+        assert_eq!(bars(&[Pass, Pass, Pass, Fail, Pass, Empty], 3), [(0, Pass), (2, Fail), (4, Empty)]);
+        assert_eq!(bars(&[Empty; 821], 40).len(), 40);
+        assert!(bars(&[], 40).is_empty());
+    }
+
+    #[test]
+    fn placeholders_are_not_results() {
+        assert_eq!(["Not run", " TODO ", "Pending", "maybe"].map(status_of), [Status::Empty, Status::Empty, Status::Empty, Status::Other]);
+    }
+
+    #[test]
+    fn pass_streak_counts_back_from_the_row() {
+        use Status::*;
+        let s = [Pass, Fail, Pass, Pass, Empty];
+        assert_eq!([0, 1, 3, 4].map(|r| pass_streak(&s, r)), [1, 0, 2, 0]);
+        assert_eq!(pass_streak(&[], 0), 0);
+    }
 
     #[test]
     fn statuses_from_disk_without_making_a_store() {
         let d = tempfile::TempDir::new().unwrap();
         let p = d.path().join("plan.csv");
         std::fs::write(&p, "ID,Scenario,Result\nTC-1,a,Pass\nTC-2,b,\n").unwrap();
-        assert_eq!(sheet_statuses(&p).unwrap(), vec![Status::Pass, Status::Empty]);
+        assert_eq!(sheet_statuses(&p, None).unwrap(), vec![Status::Pass, Status::Empty]);
         assert!(!crate::store_path_for(&p, None).exists());
         // With a session that logged a Fail on row 2, that result counts.
         let sh = crate::load(&p, &crate::LoadOptions::default()).unwrap();
@@ -187,8 +229,8 @@ mod tests {
         let store = sh.store_path();
         let mut s = crate::Session::open(sh, schema, &store).unwrap();
         s.set(1, 2, crate::Value::Choice("Fail".into())).unwrap();
-        assert!(matches!(sheet_statuses(&p), Err(crate::Error::Locked(_))));
+        assert!(matches!(sheet_statuses(&p, None), Err(crate::Error::Locked(_))));
         drop(s);
-        assert_eq!(sheet_statuses(&p).unwrap(), vec![Status::Pass, Status::Fail]);
+        assert_eq!(sheet_statuses(&p, None).unwrap(), vec![Status::Pass, Status::Fail]);
     }
 }

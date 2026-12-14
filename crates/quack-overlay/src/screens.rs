@@ -32,7 +32,7 @@ impl QuackApp {
             ui.add_space(4.0);
             ui.vertical_centered(|ui| {
                 let (r, _) = ui.allocate_exact_size(Vec2::new(150.0, 136.0), Sense::hover());
-                s.art.paint(ui, Img::Hero, r);
+                s.art.paint(ui, Img::Face(Face::Open), r);
                 ui.label(RichText::new("Welcome to Quack").font(theme::display(24.0)));
                 widgets::muted(ui, "Your test sheet, one row at a time. How would you like to start?");
             });

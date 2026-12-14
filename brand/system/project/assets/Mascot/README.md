@@ -1,6 +1,8 @@
 # Mascot
 
-Quack, a round yellow duck in glasses. These SVGs are the only source of the character: apps, the site and docs load them; nobody redraws Quack by hand or with drawing code.
+Quack, a round yellow duck in glasses. These SVGs are the source of the character: the site and docs load them. The apps draw the same duck live from `crates/quack-core/src/motion.rs`, which a test compares with these files. Nobody redraws Quack by hand.
+
+Animations: every mood has its variants in `brand/tools/mascot_motion.js`, which writes `brand/mascot/motion.json`. Run it with node after a change; both apps pick it up at the next build.
 
 - quack-hero: the full character holding the test clipboard. Marketing, empty states, onboarding.
 - quack-wink: the same, winking with all boxes ticked. Success moments.

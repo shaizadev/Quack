@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use quack_core::{ColumnKind, Schema};
 
 // Sheet rules shared with the macOS app live in quack-core.
-pub use quack_core::results::{next_untouched, result_column, results_path, status_of, value_status, Status};
+pub use quack_core::results::{bars, next_untouched, result_column, results_path, status_of, value_status, Status};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -168,7 +168,7 @@ mod snap_tests {
     }
 }
 
-/// Which duck face the dock shows. Maps to `brand/mascot/face-*.svg`.
+/// The duck's moods; `quack_core::motion` animates them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Face {
     Open,
@@ -177,14 +177,44 @@ pub enum Face {
     Worried,
     Sleep,
     Wink,
+    /// Says hi on the first page of the tour.
+    Hello,
+    /// The sheet that was just opened goes down well.
+    Munch,
+    /// A file that won't open.
+    Confused,
+    /// Ten passes in a row.
+    Roll,
+    /// Results written with rows still untested.
+    Nudge,
+}
+
+impl Face {
+    /// Its name in `quack_core::motion::MOODS`.
+    pub fn mood(self) -> &'static str {
+        match self {
+            Face::Open => "open",
+            Face::Think => "think",
+            Face::Happy => "happy",
+            Face::Worried => "worried",
+            Face::Sleep => "sleep",
+            Face::Wink => "wink",
+            Face::Hello => "hello",
+            Face::Munch => "munch",
+            Face::Confused => "confused",
+            Face::Roll => "roll",
+            Face::Nudge => "nudge",
+        }
+    }
 }
 
 pub const SLEEP_AFTER_SECS: f64 = 300.0;
-pub const WINK_SECS: f64 = 2.0;
+/// Long enough for the longest wink, the bow.
+pub const WINK_SECS: f64 = 3.0;
 pub const NOTICE_SECS: f64 = 4.0;
 
 pub struct DockInputs<'a> {
-    /// A run is in progress (reserved: nothing sets it yet).
+    /// A Playwright run is in progress.
     pub running: bool,
     /// Time until which the duck winks after a successful write.
     pub wink_until: Option<f64>,
@@ -604,74 +634,6 @@ pub const COMMON_PORTS: [u16; 3] = [5173, 3000, 8080];
 
 pub const DOCK_W: f32 = 72.0;
 pub const DOCK_H: f32 = 116.0;
-/// The peek art slides out (and back) over this long.
-pub const PEEK_SLIDE_SECS: f64 = 0.18;
-/// How long the pointer must have been away before the duck slides back.
-pub const PEEK_LEAVE_SECS: f64 = 0.4;
-
-/// UV x-range of a texture: flipped for a mirrored draw.
-pub fn mirror_uv(mirror: bool) -> (f32, f32) {
-    if mirror { (1.0, 0.0) } else { (0.0, 1.0) }
-}
-
-/// The art is drawn for the right screen edge; on the left it is mirrored.
-pub fn mirrored_for(side: Side) -> bool {
-    side == Side::Left
-}
-
-/// Horizontal offsets (peek art, face) in px for slide progress `t` (0 = peeking,
-/// 1 = out). The peek art slides toward the screen edge and out of view, the
-/// face comes in from it; both move toward `-x` on the left side.
-pub fn peek_offsets(side: Side, t: f32, width: f32) -> (f32, f32) {
-    let t = t.clamp(0.0, 1.0);
-    let sign = if side == Side::Right { 1.0 } else { -1.0 };
-    (sign * t * width, sign * (1.0 - t) * width)
-}
-
-/// Hover state of the peeking dock: `t` is the slide progress.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct PeekState {
-    pub t: f32,
-    /// When the pointer last left, while the duck is (or is going) out.
-    pub left_at: Option<f64>,
-    pub last: f64,
-}
-
-impl PeekState {
-    pub fn new(now: f64) -> Self {
-        Self { t: 0.0, left_at: None, last: now }
-    }
-
-    /// Advance to `now`. Hover slides out over [`PEEK_SLIDE_SECS`]; after the
-    /// pointer has been away [`PEEK_LEAVE_SECS`] it slides back over the same
-    /// time. With `reduce_motion` the art swaps without sliding (same delay).
-    pub fn step(self, hovered: bool, now: f64, reduce_motion: bool) -> PeekState {
-        let dt = (now - self.last).max(0.0);
-        let rate = (dt / PEEK_SLIDE_SECS) as f32;
-        let mut s = PeekState { last: now, ..self };
-        if hovered {
-            s.left_at = None;
-            s.t = if reduce_motion { 1.0 } else { (s.t + rate).min(1.0) };
-        } else if s.t > 0.0 {
-            let since = *s.left_at.get_or_insert(now);
-            if now - since >= PEEK_LEAVE_SECS {
-                s.t = if reduce_motion { 0.0 } else { (s.t - rate).max(0.0) };
-            }
-        } else {
-            s.left_at = None;
-        }
-        if s.t <= 0.0 && !hovered {
-            s.left_at = None;
-        }
-        s
-    }
-
-    /// Still moving or waiting to slide back: keep repainting.
-    pub fn animating(&self, hovered: bool) -> bool {
-        hovered || self.t > 0.0
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -816,7 +778,7 @@ mod tests {
         assert_eq!(dock_face(&dock(&[Pass, Pass], &[Pass, Pass], 4000.0, 0.0)), Face::Happy);
         // An unseen fail wakes the duck up worried.
         assert_eq!(dock_face(&dock(&[Fail], &[], 400.0, 0.0)), Face::Worried);
-        // Think while running; wink for 2 seconds after a write, over everything else.
+        // Think while running; wink for a moment after a write, over everything else.
         let mut d = dock(&[Fail], &[], 400.0, 0.0);
         d.running = true;
         assert_eq!(dock_face(&d), Face::Think);
@@ -1140,72 +1102,5 @@ mod project_tests {
         }
         assert!(open_error_banner(&Error::Locked("x".into())).0.contains("another Quack window"));
         assert!(open_error_banner(&Error::StoreIncompatible { path: "x".into(), reason: quack_core::StaleReason::DifferentSheet }).1.starts_with("It belongs to another worksheet"));
-    }
-}
-
-#[cfg(test)]
-mod peek_tests {
-    use super::*;
-
-    #[test]
-    fn art_is_mirrored_on_the_left_only() {
-        assert!(!mirrored_for(Side::Right));
-        assert!(mirrored_for(Side::Left));
-        assert_eq!(mirror_uv(false), (0.0, 1.0));
-        assert_eq!(mirror_uv(true), (1.0, 0.0));
-    }
-
-    #[test]
-    fn slide_offsets_follow_the_side() {
-        assert_eq!(peek_offsets(Side::Right, 0.0, 72.0), (0.0, 72.0));
-        assert_eq!(peek_offsets(Side::Right, 1.0, 72.0), (72.0, 0.0));
-        assert_eq!(peek_offsets(Side::Left, 0.5, 72.0), (-36.0, -36.0));
-        assert_eq!(peek_offsets(Side::Right, 9.0, 72.0), (72.0, 0.0));
-    }
-
-    #[test]
-    fn hover_slides_out_waits_then_slides_back() {
-        let mut s = PeekState::new(0.0);
-        assert_eq!(s.t, 0.0);
-        // Pointer enters at t=1.0: halfway out after 90ms, fully out after 180ms.
-        s = s.step(false, 1.0, false);
-        assert_eq!(s.t, 0.0);
-        s = s.step(true, 1.0, false);
-        assert_eq!(s.t, 0.0, "no time has passed yet");
-        s = s.step(true, 1.09, false);
-        assert!((s.t - 0.5).abs() < 0.01, "{}", s.t);
-        s = s.step(true, 1.2, false);
-        assert_eq!(s.t, 1.0);
-        // Pointer leaves at 2.0: stays out for 400ms, then slides back over 180ms.
-        s = s.step(false, 2.0, false);
-        assert_eq!(s.t, 1.0);
-        s = s.step(false, 2.39, false);
-        assert_eq!(s.t, 1.0, "still within the 400ms grace");
-        s = s.step(false, 2.49, false);
-        assert!(s.t < 1.0 && s.t > 0.0, "{}", s.t);
-        s = s.step(false, 2.7, false);
-        assert_eq!(s.t, 0.0);
-        assert_eq!(s.left_at, None);
-        assert!(!s.animating(false));
-        // Coming back before the grace ends cancels the slide back.
-        let mut s = PeekState { t: 1.0, left_at: None, last: 5.0 };
-        s = s.step(false, 5.0, false);
-        s = s.step(false, 5.3, false);
-        s = s.step(true, 5.31, false);
-        assert_eq!((s.t, s.left_at), (1.0, None));
-        s = s.step(false, 5.4, false);
-        s = s.step(false, 5.7, false);
-        assert_eq!(s.t, 1.0, "the grace restarted when the pointer left again");
-    }
-
-    #[test]
-    fn reduced_motion_swaps_without_sliding() {
-        let mut s = PeekState::new(0.0);
-        s = s.step(true, 0.01, true);
-        assert_eq!(s.t, 1.0);
-        s = s.step(false, 1.0, true);
-        assert_eq!(s.t, 1.0);
-        s = s.step(false, 1.41, true);
-        assert_eq!(s.t, 0.0);
     }
 }

@@ -24,7 +24,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/Fonts" "$APP/Contents/Re
 cp "$(swift build -c release --show-bin-path)/Quack" "$APP/Contents/MacOS/Quack"
 cp Info.plist "$APP/Contents/"
 cp "$ROOT"/crates/quack-overlay/assets/fonts/*.ttf "$ROOT"/crates/quack-overlay/assets/fonts/OFL.txt "$APP/Contents/Resources/Fonts/"
-cp "$ROOT"/brand/mascot/*.svg "$ROOT"/brand/logo/quack-mark.svg "$APP/Contents/Resources/Art/"
+cp "$ROOT"/brand/logo/quack-mark.svg "$APP/Contents/Resources/Art/"
 swift tools/make-icon.swift "$ROOT/brand/logo/quack-mark.svg" build/AppIcon.iconset
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 codesign --force --sign - "$APP"

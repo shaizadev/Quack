@@ -50,7 +50,7 @@ extension Color {
     }
 }
 
-/// The brand SVGs from brand/, bundled under Resources/Art. Never redrawn in code.
+/// The logo from brand/logo, bundled under Resources/Art. The duck is drawn by `DuckView`.
 @MainActor
 enum Art {
     private static var cache: [String: NSImage] = [:]
