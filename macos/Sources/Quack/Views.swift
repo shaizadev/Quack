@@ -87,13 +87,22 @@ struct CompactCard: View {
                 .help(model.detailsText)
             }
             ResultButtons(model: model, letters: false)
-            if let nc = model.noteColumn {
-                TextField("Add a note…", text: model.text(nc))
-                    .textFieldStyle(.plain).font(Theme.text(13)).lineLimit(1)
-                    .padding(.horizontal, 10).padding(.vertical, 7)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.fog))
-                    .onSubmit { model.commit() }
-                    .id(model.row)
+            if model.noteColumn != nil || model.isFailing {
+                HStack(spacing: 6) {
+                    if let nc = model.noteColumn {
+                        TextField("Add a note…", text: model.text(nc))
+                            .textFieldStyle(.plain).font(Theme.text(13)).lineLimit(1)
+                            .padding(.horizontal, 10).padding(.vertical, 7)
+                            .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.fog))
+                            .onSubmit { model.commit() }
+                            .id(model.row)
+                    }
+                    if model.isFailing {
+                        Button("File bug") { model.fileBug() }
+                            .buttonStyle(Chip(fill: Theme.warnTint, font: Theme.xbold(12.5), height: 32, pad: 10)).fixedSize()
+                            .help("File this failure in OpenProject")
+                    }
+                }
             }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
@@ -244,6 +253,9 @@ struct SheetBody: View {
                 Button("Next (J)", action: model.next).buttonStyle(Chip(font: Theme.display(15), height: 38))
                 Button("Undo", action: model.undo).buttonStyle(Chip(font: Theme.display(15), height: 38)).help("⌘Z")
                 Button("Next untouched", action: model.nextUntouched).buttonStyle(Chip(font: Theme.display(15), height: 38))
+                if model.isFailing {
+                    Button("File bug") { model.fileBug() }.buttonStyle(Chip(fill: Theme.warnTint, font: Theme.display(15), height: 38)).help("File this failure in OpenProject")
+                }
                 if model.canAddCases {
                     Button("Add test case") { model.screen = .addCase }.buttonStyle(Chip(font: Theme.display(15), height: 38))
                 }

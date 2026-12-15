@@ -319,17 +319,32 @@ impl QuackApp {
         let note_col = self.loaded.as_ref().and_then(|l| l.session.schema().columns.iter().find(|c| c.kind == ColumnKind::Text).map(|c| c.index));
         if let Some(c) = note_col {
             let cur = self.loaded.as_ref().and_then(|l| l.session.value(self.row, c).ok());
+            let fail = self.row_is_fail();
             let buf = self.bufs.entry(c).or_insert_with(|| match cur {
                 Some(Value::Text(t)) => t,
                 _ => String::new(),
             });
-            let resp = ui.add(egui::TextEdit::singleline(buf).id(ui.scope_id().with(("note", self.row, c))).hint_text("Add a note…").font(theme::nunito(13.0)).margin(egui::Margin::symmetric(10, 7)).desired_width(f32::INFINITY));
-            if resp.changed() {
+            let note_id = ui.scope_id().with(("note", self.row, c));
+            let (mut changed, mut lost, mut file_bug) = (false, false, false);
+            ui.horizontal(|ui| {
+                let w = if fail { ui.available_width() - 80.0 } else { f32::INFINITY };
+                let resp = ui.add(egui::TextEdit::singleline(buf).id(note_id).hint_text("Add a note…").font(theme::nunito(13.0)).margin(egui::Margin::symmetric(10, 7)).desired_width(w));
+                (changed, lost) = (resp.changed(), resp.lost_focus());
+                if fail && widgets::small_button(ui, "File bug").on_hover_text("File this failure in OpenProject").clicked() {
+                    file_bug = true;
+                }
+            });
+            if changed {
                 self.dirty.insert(c);
             }
-            if resp.lost_focus() {
+            if lost {
                 self.commit_all();
             }
+            if file_bug {
+                self.file_bug_for_card(&ctx);
+            }
+        } else if self.row_is_fail() && widgets::button(ui, "File bug", false).on_hover_text("File this failure in OpenProject").clicked() {
+            self.file_bug_for_card(&ctx);
         }
         // Progress and the arrows, pinned to the bottom.
         let statuses = self.loaded.as_ref().map(|l| l.statuses.clone()).unwrap_or_default();

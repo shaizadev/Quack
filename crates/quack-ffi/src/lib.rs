@@ -2,12 +2,18 @@
 //! same one the egui overlay opens for a sheet outside a project. The rules
 //! (statuses, result column, results file, banners) come from
 //! `quack_core::results`, so both shells behave the same.
+mod openproject;
+mod xlsx;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use quack_core::motion::Duck;
 use quack_core::results::{self, Status};
-use quack_core::{ColumnKind, LoadOptions, Session, Value};
+use quack_core::{ColumnKind, LoadOptions, Session, SourceStamp, Value};
+
+pub use openproject::*;
+pub use xlsx::*;
 
 uniffi::setup_scaffolding!();
 
@@ -15,13 +21,27 @@ uniffi::setup_scaffolding!();
 pub enum QuackError {
     /// Another Quack window already has this sheet open.
     Locked { message: String },
+    /// The Excel file was changed by something else since Quack opened it.
+    SourceChanged { message: String },
+    /// The Excel file is open in Excel (or the system won't replace it).
+    SourceLocked { message: String },
+    /// Results can't be written into this kind of file.
+    Unsupported { message: String },
     Failed { message: String },
 }
+
+pub(crate) const SOURCE_CHANGED: &str = "The file changed since Quack opened it. Reopen it to pick up the changes, then save again.";
+pub(crate) const SOURCE_LOCKED: &str = "Close the file in Excel, then try again.";
+pub(crate) const NO_WRITE_BACK: &str = "Save as .xlsx or CSV to write results back.";
 
 impl std::fmt::Display for QuackError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::Locked { message } | Self::Failed { message } => f.write_str(message),
+            Self::Locked { message }
+            | Self::SourceChanged { message }
+            | Self::SourceLocked { message }
+            | Self::Unsupported { message }
+            | Self::Failed { message } => f.write_str(message),
         }
     }
 }
@@ -32,12 +52,15 @@ impl From<quack_core::Error> for QuackError {
     fn from(e: quack_core::Error) -> Self {
         match e {
             quack_core::Error::Locked(_) => Self::Locked { message: e.to_string() },
+            quack_core::Error::SourceChanged(_) => Self::SourceChanged { message: SOURCE_CHANGED.into() },
+            quack_core::Error::SourceLocked(_) => Self::SourceLocked { message: SOURCE_LOCKED.into() },
+            quack_core::Error::Unsupported(_) => Self::Unsupported { message: e.to_string() },
             e => Self::Failed { message: e.to_string() },
         }
     }
 }
 
-type Result<T> = std::result::Result<T, QuackError>;
+pub(crate) type Result<T> = std::result::Result<T, QuackError>;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FieldKind {
@@ -241,10 +264,12 @@ impl DuckMotion {
     }
 }
 
-struct State {
-    session: Session,
-    source: PathBuf,
+pub(crate) struct State {
+    pub(crate) session: Session,
+    pub(crate) source: PathBuf,
     result_col: Option<usize>,
+    /// The file as it was when Quack read it (`.xlsx` only), so write-back can tell it changed.
+    pub(crate) stamp: Option<SourceStamp>,
 }
 
 /// One open sheet. Calls are serialised; the app calls from the main thread.
@@ -263,12 +288,15 @@ impl SheetSession {
     #[uniffi::constructor]
     pub fn open(path: String, sheet: Option<String>) -> Result<Arc<Self>> {
         let source = PathBuf::from(path);
+        let is_xlsx = source.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx"));
+        // Right before reading it: write-back refuses a file that no longer matches.
+        let stamp = if is_xlsx { SourceStamp::capture(&source).ok() } else { None };
         let sh = quack_core::load(&source, &LoadOptions { sheet, ..Default::default() })?;
         let schema = quack_core::infer_schema(&sh);
         let store = sh.store_path();
         let session = Session::open(sh, schema, &store)?;
         let result_col = results::result_column(session.schema());
-        Ok(Arc::new(Self { state: Mutex::new(State { session, source, result_col }) }))
+        Ok(Arc::new(Self { state: Mutex::new(State { session, source, result_col, stamp }) }))
     }
 
     /// Where the sheet is on disk.
@@ -368,7 +396,7 @@ impl SheetSession {
 }
 
 impl SheetSession {
-    fn lock(&self) -> MutexGuard<'_, State> {
+    pub(crate) fn lock(&self) -> MutexGuard<'_, State> {
         // A panic mid-call leaves the session as SQLite left it; keep serving.
         self.state.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -413,5 +441,97 @@ mod tests {
         assert_eq!(s.row_count(), 2);
         assert_eq!((s.cell_text(1, 0), s.cell_text(1, 1)), ("TC-2".to_string(), "Log out".to_string()));
         assert!(matches!(&s.fields()[2].kind, FieldKind::Choice { .. }));
+    }
+
+    fn workbook(path: &std::path::Path) {
+        let mut wb = rust_xlsxwriter::Workbook::new();
+        let ws = wb.add_worksheet().set_name("Plan").unwrap();
+        for (c, h) in ["ID", "Scenario", "Steps", "Expected", "Result", "Notes"].iter().enumerate() {
+            ws.write_string(0, c as u16, *h).unwrap();
+        }
+        for (r, (id, what)) in [("TC-1", "Pay by card"), ("TC-2", "Pay with PayPal")].iter().enumerate() {
+            ws.write_string(r as u32 + 1, 0, *id).unwrap();
+            ws.write_string(r as u32 + 1, 1, *what).unwrap();
+            ws.write_string(r as u32 + 1, 2, "Open checkout").unwrap();
+            ws.write_string(r as u32 + 1, 3, "Order placed").unwrap();
+        }
+        wb.save(path).unwrap();
+    }
+
+    fn open_xlsx(dir: &std::path::Path) -> (Arc<SheetSession>, PathBuf) {
+        let p = dir.join("plan.xlsx");
+        workbook(&p);
+        (SheetSession::open(p.to_string_lossy().into_owned(), None).unwrap(), p)
+    }
+
+    fn fail_first(s: &SheetSession) {
+        let rc = s.result_column().unwrap();
+        s.set(0, rc, FieldValue::Choice { value: "Fail".into() }).unwrap();
+        let notes = s.fields().iter().find(|f| f.name == "Notes").unwrap().index;
+        s.set(0, notes, FieldValue::Text { value: "Card is declined".into() }).unwrap();
+    }
+
+    #[test]
+    fn excel_copy_then_in_place_with_a_backup() {
+        let d = tempfile::TempDir::new().unwrap();
+        let (s, p) = open_xlsx(d.path());
+        fail_first(&s);
+        let r = s.write_xlsx(XlsxTarget::DatedCopy).unwrap();
+        assert_eq!((r.changed, r.skipped.len(), r.backup.clone(), r.open_elsewhere.clone()), (2, 0, None, None));
+        assert!(r.path.contains("Quack 20") && std::path::Path::new(&r.path).exists());
+        let original = std::fs::read(&p).unwrap();
+        let r = s.write_xlsx(XlsxTarget::InPlace).unwrap();
+        assert_eq!(r.path, p.to_string_lossy());
+        let backup = r.backup.unwrap();
+        assert_eq!(std::fs::read(&backup).unwrap(), original);
+        assert_ne!(std::fs::read(&p).unwrap(), original);
+        // Saving again after our own write is not mistaken for someone else's change.
+        s.set(1, s.result_column().unwrap(), FieldValue::Choice { value: "Pass".into() }).unwrap();
+        // Only what differs from the file is written now: the new Pass.
+        assert_eq!(s.write_xlsx(XlsxTarget::InPlace).unwrap().changed, 1);
+    }
+
+    #[test]
+    fn excel_errors_are_distinct_and_worded_for_people() {
+        let d = tempfile::TempDir::new().unwrap();
+        let (s, p) = open_xlsx(d.path());
+        fail_first(&s);
+        std::fs::write(d.path().join("~$plan.xlsx"), b"x").unwrap();
+        match s.write_xlsx(XlsxTarget::InPlace) {
+            Err(QuackError::SourceLocked { message }) => assert_eq!(message, "Close the file in Excel, then try again."),
+            other => panic!("{other:?}"),
+        }
+        // A copy is still fine, and says the file is open elsewhere.
+        assert!(s.write_xlsx(XlsxTarget::DatedCopy).unwrap().open_elsewhere.is_some());
+        std::fs::remove_file(d.path().join("~$plan.xlsx")).unwrap();
+        let mut bytes = std::fs::read(&p).unwrap();
+        bytes.push(0);
+        std::fs::write(&p, bytes).unwrap();
+        match s.write_xlsx(XlsxTarget::DatedCopy) {
+            Err(QuackError::SourceChanged { message }) => {
+                assert_eq!(message, "The file changed since Quack opened it. Reopen it to pick up the changes, then save again.")
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn csv_cannot_be_written_as_excel() {
+        let d = tempfile::TempDir::new().unwrap();
+        let src = d.path().join("plan.csv");
+        std::fs::write(&src, "ID,Result\nTC-1,\n").unwrap();
+        let s = SheetSession::open(src.to_string_lossy().into_owned(), None).unwrap();
+        assert!(matches!(s.write_xlsx(XlsxTarget::DatedCopy), Err(QuackError::Unsupported { message }) if message == "Save as .xlsx or CSV to write results back."));
+    }
+
+    #[test]
+    fn a_bug_draft_comes_from_the_row() {
+        let d = tempfile::TempDir::new().unwrap();
+        let (s, _) = open_xlsx(d.path());
+        fail_first(&s);
+        let b = s.bug_draft(0);
+        assert_eq!((b.row_id.as_str(), b.scenario.as_str(), b.steps.as_str()), ("TC-1", "Pay by card", "Open checkout"));
+        assert_eq!((b.expected.as_str(), b.actual.as_str(), b.result.as_str()), ("Order placed", "Card is declined", "Fail"));
+        assert_eq!((b.sheet.as_str(), b.tab.as_str()), ("plan.xlsx", "Plan"));
     }
 }

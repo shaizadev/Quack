@@ -226,6 +226,7 @@ fn overrides_are_applied_to_an_inferred_schema() {
             ["K-2", "R-2", "go", "Chrome", "", ""].map(String::from).to_vec(),
             ["K-3", "R-3", "go", "Firefox", "", ""].map(String::from).to_vec(),
         ],
+        header_row: 0,
     };
     let inferred = infer_schema(&sheet);
     assert_eq!(inferred.columns[0].kind, ColumnKind::Id);

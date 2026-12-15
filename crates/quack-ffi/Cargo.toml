@@ -19,7 +19,10 @@ bindgen = ["uniffi/cli"]
 
 [dependencies]
 quack-core = { version = "0.1.0", path = "../quack-core" }
+quack-integrations = { version = "0.1.0", path = "../quack-integrations" }
+toml = "1.2.3"
 uniffi = "0.33"
 
 [dev-dependencies]
 tempfile = "3.27.0"
+rust_xlsxwriter = "0.105.0"

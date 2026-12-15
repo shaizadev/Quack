@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use eframe::egui::{self, Align2, Color32, CornerRadius, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2, ViewportCommand};
-use quack_core::{ColumnKind, LoadOptions, LoadedProject, RunInfo, Runs, Session, Value};
+use quack_core::{ColumnKind, LoadOptions, LoadedProject, RunInfo, Runs, Session, SourceStamp, Value};
 
 use crate::art::{Art, Img};
 use crate::logic::{self, Action, DockInputs, Face, Key, RunOutcome, Side, Status};
@@ -37,6 +37,8 @@ pub struct Loaded {
     pub statuses: Vec<Status>,
     /// Set when this is a project run; `None` for a quick sheet.
     pub run: Option<ActiveRun>,
+    /// The file as it was just before Quack read it, for writing results back into an `.xlsx`.
+    pub stamp: Option<SourceStamp>,
 }
 
 /// A message under the buttons: mascot face, what happened, what it means.
@@ -132,7 +134,7 @@ pub struct QuackApp {
     frames: u32,
     /// Last user activity, for the dock's sleep.
     active_at: f64,
-    wink_until: Option<f64>,
+    pub(crate) wink_until: Option<f64>,
     /// Row statuses when the overlay was minimized.
     seen: Vec<Status>,
     /// A window move in progress (dock or full overlay).
@@ -178,6 +180,12 @@ pub struct QuackApp {
     /// The tour's practice card.
     pub(crate) demo: crate::main_window::Demo,
     pub(crate) card_settings_open: bool,
+    /// The Save results window (Excel write-back and its report).
+    pub(crate) save_dialog: Option<crate::save_results::SaveDialog>,
+    /// The File bug window.
+    pub(crate) bug: Option<crate::bugs::BugFlow>,
+    /// OpenProject settings and the key's state.
+    pub(crate) op: crate::bugs::OpState,
 }
 
 impl QuackApp {
@@ -237,6 +245,9 @@ impl QuackApp {
             tabs: HashMap::new(),
             demo: Default::default(),
             card_settings_open: false,
+            save_dialog: None,
+            bug: None,
+            op: Default::default(),
         };
         app.start_minimized = start_minimized || path.is_none();
         match path {
@@ -289,6 +300,8 @@ impl QuackApp {
             self.tour = Some(0);
         }
         self.card = crate::card::CardSettings::load(s);
+        self.op.stored = crate::bugs::OpForm::load(s);
+        self.reload_op_form();
         // v2: the card's default dropped to Compact; earlier big sizes are not restored.
         self.restore_size = s.get_string("window_size_v2").and_then(|v| logic::parse_size(&v)).map(|(w, h)| Vec2::new(w, h));
     }
@@ -332,6 +345,7 @@ impl QuackApp {
         self.recent.insert(0, lp.root.clone());
         self.recent.truncate(6);
         self.project = Some(lp);
+        self.reload_op_form();
         self.project_warn_open = true;
         self.error = None;
         self.refresh_runs();
@@ -419,11 +433,12 @@ impl QuackApp {
     pub(crate) fn open_run(&mut self, lp: &LoadedProject, runs: Runs, info: RunInfo) {
         self.commit_all();
         self.loaded = None;
+        let stamp = lp.project.suite(&info.suite).and_then(|s| Self::stamp_of(&lp.resolve(&s.sheet)));
         match runs.open(lp, &info.id) {
             Ok(session) => {
                 let Some(suite) = lp.project.suite(&info.suite) else { return };
                 let source = lp.resolve(&suite.sheet);
-                let l = Self::make_loaded(session, source, suite.worksheet.clone(), suite.result_column.as_deref(), Some(ActiveRun { info, runs }));
+                let l = Self::make_loaded(session, source, suite.worksheet.clone(), suite.result_column.as_deref(), Some(ActiveRun { info, runs }), stamp);
                 self.row = 0;
                 self.bufs.clear();
                 self.dirty.clear();
@@ -472,7 +487,12 @@ impl QuackApp {
 
     // ---------- quick sheet ----------
 
-    fn make_loaded(session: Session, source: PathBuf, sheet_arg: Option<String>, result_name: Option<&str>, run: Option<ActiveRun>) -> Loaded {
+    /// What an `.xlsx` is right now (call just before loading it); other files are not written into.
+    pub(crate) fn stamp_of(path: &Path) -> Option<SourceStamp> {
+        (crate::save_results::target_of(path) == crate::save_results::Target::Xlsx).then(|| SourceStamp::capture(path).ok()).flatten()
+    }
+
+    fn make_loaded(session: Session, source: PathBuf, sheet_arg: Option<String>, result_name: Option<&str>, run: Option<ActiveRun>, stamp: Option<SourceStamp>) -> Loaded {
         let by_name = result_name.and_then(|n| session.schema().columns.iter().find(|c| c.name.eq_ignore_ascii_case(n.trim())).map(|c| c.index));
         let result_col = by_name.or_else(|| logic::result_column(session.schema()));
         let mut file_name = source.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -487,6 +507,7 @@ impl QuackApp {
             result_col,
             statuses: vec![],
             run,
+            stamp,
         };
         l.statuses = (0..l.session.row_count()).map(|r| l.status_of(r)).collect();
         l
@@ -534,11 +555,12 @@ impl QuackApp {
     }
 
     pub(crate) fn try_open(path: &Path, sheet: Option<String>) -> quack_core::Result<Loaded> {
+        let stamp = Self::stamp_of(path);
         let sh = quack_core::load(path, &LoadOptions { sheet: sheet.clone(), ..Default::default() })?;
         let schema = quack_core::infer_schema(&sh);
         let store = sh.store_path();
         let session = Session::open(sh, schema, &store)?;
-        Ok(Self::make_loaded(session, path.to_path_buf(), sheet, None, None))
+        Ok(Self::make_loaded(session, path.to_path_buf(), sheet, None, None, stamp))
     }
 
     fn pick_file(&mut self) {
@@ -621,8 +643,17 @@ impl QuackApp {
     }
 
     pub(crate) fn save(&mut self) {
+        use crate::save_results::{self, Target};
         self.commit_all();
         let Some(l) = &self.loaded else { return };
+        let target = save_results::target_of(&l.source);
+        if target == Target::Xlsx {
+            // The Save results window offers a copy or the original and shows what was written.
+            self.info = None;
+            self.error = None;
+            self.save_dialog = Some(save_results::SaveDialog::new(&l.source));
+            return;
+        }
         let out = logic::results_path(&l.source, l.session.sheet().sheet_name.as_deref());
         match l.session.write_back(&out) {
             Ok(()) => {
@@ -630,7 +661,10 @@ impl QuackApp {
                 self.wink_until = Some(self.now + logic::WINK_SECS);
                 let name = out.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
                 let left = l.result_col.map_or(0, |_| l.statuses.iter().filter(|s| **s == Status::Empty).count());
-                let saved = format!("Saved as {name}, next to your sheet.");
+                let mut saved = format!("Saved as {name}, next to your sheet.");
+                if target == Target::CsvCopyOnly {
+                    saved += &format!(" {}", save_results::NOT_WRITABLE);
+                }
                 self.say(match left {
                     0 => Notice::new(Face::Wink, "Results written.", saved),
                     1 => Notice::new(Face::Nudge, "Results written.", format!("{saved} 1 row has no result yet.")),
@@ -1344,6 +1378,8 @@ impl QuackApp {
         let mut act = None;
         let mut open = false;
         let mut untouched = false;
+        let mut file_bug = false;
+        let fail_row = self.row_is_fail();
         let run_mode = self.loaded.as_ref().is_some_and(|l| l.run.is_some());
         let pw_ok = self.pw_available();
         let running = self.pw_running();
@@ -1352,6 +1388,9 @@ impl QuackApp {
             ui.spacing_mut().item_spacing = Vec2::new(8.0, 10.0);
             if widgets::button(ui, "Write results", true).clicked() {
                 act = Some(Action::Save);
+            }
+            if fail_row && widgets::button(ui, "File bug", false).on_hover_text("File this failure in OpenProject").clicked() {
+                file_bug = true;
             }
             if pw_ok {
                 if running {
@@ -1400,6 +1439,9 @@ impl QuackApp {
             self.info = None;
             self.next_untouched();
         }
+        if file_bug {
+            self.file_bug_for_card(ui.ctx());
+        }
         if open {
             self.info = None;
             self.pick_file();
@@ -1441,7 +1483,7 @@ impl QuackApp {
         }
     }
 
-    fn sheet_screen(&mut self, ui: &mut Ui) {
+    pub(crate) fn sheet_screen(&mut self, ui: &mut Ui) {
         egui::Panel::bottom("footer").frame(egui::Frame::NONE).show_separator_line(false).resizable(false).show(ui, |ui| {
             if self.pw.is_some() {
                 self.log_panel(ui);
@@ -1492,6 +1534,7 @@ impl eframe::App for QuackApp {
         let sheets: Vec<String> = self.recent_sheets.iter().map(|p| p.to_string_lossy().into_owned()).collect();
         storage.set_string("recent_sheets", sheets.join("\n"));
         self.card.save(storage);
+        self.op.stored.save(storage);
         storage.set_string("opened_sheet", if self.opened_once { "1" } else { "0" }.into());
     }
 
@@ -1518,6 +1561,8 @@ impl eframe::App for QuackApp {
         }
         self.main_window(&ctx);
         self.card_settings_window(&ctx);
+        self.save_dialog_window(&ctx);
+        self.bug_window(&ctx);
         if let Some(p) = self.want_card.take() {
             self.drop_run_for_quick();
             let tab = self.tabs.get(&p).cloned();

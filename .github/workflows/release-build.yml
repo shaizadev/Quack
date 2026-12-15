@@ -1,0 +1,289 @@
+name: Release build
+
+# Builds the files a QA installs: a Windows installer (+ portable zip), a macOS
+# app zip, and a Linux tarball. Artifacts are attached to the workflow run.
+# Run it from the Actions tab (Run workflow) or push a tag like v0.1.0.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  meta:
+    name: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Work out the version
+        id: v
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          cargo_version=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/quack-cli/Cargo.toml | head -n1)
+          if [ -z "$cargo_version" ]; then echo "could not read version from crates/quack-cli/Cargo.toml" >&2; exit 1; fi
+          if [ "$REF_TYPE" = "tag" ]; then
+            tag_version=${REF_NAME#v}
+            if [ "$tag_version" != "$cargo_version" ]; then
+              echo "Tag $REF_NAME does not match the crate version $cargo_version. Bump Cargo.toml (all crates) or retag." >&2
+              exit 1
+            fi
+            version=$cargo_version
+          else
+            version="$cargo_version-${SHA:0:7}"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building $version"
+
+  windows:
+    name: Windows installer
+    needs: meta
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        shell: bash
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release
+
+      - name: Build
+        run: cargo build --release --locked -p quack-overlay -p quack-cli
+
+      - name: Stage portable folder and zip
+        shell: pwsh
+        run: |
+          $name = "Quack-$env:VERSION-windows-x64"
+          New-Item -ItemType Directory -Force -Path "dist\$name-portable" | Out-Null
+          Copy-Item target\release\quack-overlay.exe, target\release\quack.exe "dist\$name-portable\"
+          Compress-Archive -Path "dist\$name-portable" -DestinationPath "dist\$name-portable.zip"
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup --version=6.4.3 --no-progress -y
+          if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          & $iscc "/DAppVersion=$env:VERSION" `
+            "/DSourceDir=$PWD\target\release" "/DOutDir=$PWD\dist" `
+            "/DOutName=Quack-$env:VERSION-windows-x64-setup" packaging\windows\quack.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+
+      - name: Smoke test the portable build
+        shell: pwsh
+        run: |
+          $dir = "dist\Quack-$env:VERSION-windows-x64-portable"
+          & "$dir\quack.exe" --help
+          if ($LASTEXITCODE -ne 0) { throw "quack --help exited $LASTEXITCODE" }
+          & "$dir\quack.exe" --version
+          if ($LASTEXITCODE -ne 0) { throw "quack --version exited $LASTEXITCODE" }
+
+      - name: Smoke test install, shortcut, run and uninstall
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path "dist\Quack-$env:VERSION-windows-x64-setup.exe").Path
+          $log = Join-Path $env:RUNNER_TEMP "install.log"
+          $p = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-", "/LOG=$log"
+          if ($p.ExitCode -ne 0) { Get-Content $log; throw "installer exited $($p.ExitCode)" }
+
+          $app = Join-Path $env:LOCALAPPDATA "Programs\Quack"
+          foreach ($f in "quack-overlay.exe", "quack.exe", "unins000.exe") {
+            if (-not (Test-Path (Join-Path $app $f))) { Get-Content $log; throw "missing $f in $app" }
+          }
+          $lnk = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\Quack.lnk"
+          if (-not (Test-Path $lnk)) { throw "Start menu shortcut not found at $lnk" }
+          $target = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk).TargetPath
+          if ($target -ne (Join-Path $app "quack-overlay.exe")) { throw "shortcut points at $target" }
+
+          & (Join-Path $app "quack.exe") --help
+          if ($LASTEXITCODE -ne 0) { throw "installed quack --help exited $LASTEXITCODE" }
+
+          $u = Start-Process -FilePath (Join-Path $app "unins000.exe") -Wait -PassThru -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          if ($u.ExitCode -ne 0) { throw "uninstaller exited $($u.ExitCode)" }
+          Start-Sleep -Seconds 2
+          if (Test-Path (Join-Path $app "quack-overlay.exe")) { throw "uninstall left quack-overlay.exe behind" }
+          if (Test-Path $lnk) { throw "uninstall left the Start menu shortcut behind" }
+
+      # The overlay is a GUI-subsystem exe, so judge it by exit code, not console output.
+      # --self-test runs headless frames, an xlsx write-back and bug-draft building, no network.
+      - name: Overlay self-test
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path "dist\Quack-$env:VERSION-windows-x64-portable\quack-overlay.exe").Path
+          foreach ($flag in @("--version", "--self-test")) {
+            $p = Start-Process -FilePath $exe -ArgumentList $flag -Wait -PassThru -NoNewWindow
+            if ($p.ExitCode -ne 0) { throw "quack-overlay $flag exited $($p.ExitCode)" }
+          }
+          Write-Host "quack-overlay --version and --self-test passed"
+
+      - name: Upload installer
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Quack-${{ needs.meta.outputs.version }}-windows-x64-setup
+          path: dist/Quack-${{ needs.meta.outputs.version }}-windows-x64-setup.exe
+          if-no-files-found: error
+
+      - name: Upload portable zip
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Quack-${{ needs.meta.outputs.version }}-windows-x64-portable
+          path: dist/Quack-${{ needs.meta.outputs.version }}-windows-x64-portable.zip
+          if-no-files-found: error
+
+  macos:
+    name: macOS app
+    needs: meta
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release
+
+      - name: Build Quack.app (build.sh ad-hoc signs it)
+        run: macos/build.sh
+
+      - name: Verify signature and bundle
+        run: |
+          codesign --verify --deep --strict --verbose=2 macos/build/Quack.app
+          test -x macos/build/Quack.app/Contents/MacOS/Quack
+          plutil -lint macos/build/Quack.app/Contents/Info.plist
+
+      - name: Zip with ditto
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent macos/build/Quack.app "dist/Quack-$VERSION-macos-$(uname -m).zip"
+
+      - name: Build the CLI
+        run: cargo build --release --locked -p quack-cli
+
+      - name: Smoke test
+        run: |
+          target/release/quack --help
+          target/release/quack --version
+          # Unzip the artifact exactly as a QA would and check the copy still verifies.
+          rm -rf "$RUNNER_TEMP/unz" && mkdir "$RUNNER_TEMP/unz"
+          ditto -x -k dist/Quack-*-macos-*.zip "$RUNNER_TEMP/unz"
+          codesign --verify --deep --strict "$RUNNER_TEMP/unz/Quack.app"
+
+      # Documented flag (HANDOFF.md): window geometry checks. Needs a window server, so it
+      # is informational until it has passed once on a hosted runner.
+      - name: App self-test (informational)
+        continue-on-error: true
+        run: macos/build/Quack.app/Contents/MacOS/Quack --self-test
+
+      - name: Upload app zip
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Quack-${{ needs.meta.outputs.version }}-macos
+          path: dist/Quack-*-macos-*.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux tarball
+    needs: meta
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.meta.outputs.version }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: release
+
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev libxcb1-dev \
+            libgl1-mesa-dev pkg-config
+
+      - name: Build
+        run: cargo build --release --locked -p quack-overlay -p quack-cli
+
+      - name: Package
+        run: |
+          name="Quack-$VERSION-linux-x64"
+          mkdir -p "dist/$name"
+          cp target/release/quack-overlay target/release/quack "dist/$name/"
+          strip "dist/$name/quack-overlay" "dist/$name/quack"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+
+      - name: Smoke test
+        run: |
+          dir="dist/Quack-$VERSION-linux-x64"
+          "$dir/quack" --help
+          "$dir/quack" --version
+          if ldd "$dir/quack-overlay" | grep "not found"; then echo "missing shared libraries" >&2; exit 1; fi
+          "$dir/quack-overlay" --version
+          "$dir/quack-overlay" --self-test
+
+      - name: Upload tarball
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Quack-${{ needs.meta.outputs.version }}-linux-x64
+          path: dist/Quack-${{ needs.meta.outputs.version }}-linux-x64.tar.gz
+          if-no-files-found: error

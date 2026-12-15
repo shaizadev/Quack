@@ -1,5 +1,4 @@
 //! Pure logic: no display and no quack-core calls required.
-use std::path::PathBuf;
 
 use quack_core::{ColumnKind, Schema};
 
@@ -44,26 +43,6 @@ pub fn key_action(key: Key, ctrl: bool, typing: bool) -> Option<Action> {
         Key::Num(n @ 1..=9) => Some(Action::SetResult(n as usize - 1)),
         _ => None,
     }
-}
-
-/// Parse CLI args: `path [--sheet NAME]`.
-pub fn parse_args(args: &[String]) -> (Option<PathBuf>, Option<String>) {
-    let (mut path, mut sheet) = (None, None);
-    let mut it = args.iter();
-    while let Some(a) = it.next() {
-        if a == "--start-minimized" {
-            continue;
-        } else if a == "--setup" {
-            it.next();
-        } else if a == "--sheet" {
-            sheet = it.next().cloned();
-        } else if let Some(s) = a.strip_prefix("--sheet=") {
-            sheet = Some(s.to_string());
-        } else if path.is_none() {
-            path = Some(PathBuf::from(a));
-        }
-    }
-    (path, sheet)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -637,6 +616,7 @@ pub const DOCK_H: f32 = 116.0;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::PathBuf;
     use quack_core::results::{safe_sheet_name, stale_banner};
     use quack_core::{Column, Value};
     use std::path::Path;
@@ -825,15 +805,6 @@ mod tests {
     }
 
     #[test]
-    fn args() {
-        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        assert_eq!(parse_args(&a(&["x.xlsx", "--sheet", "QA"])), (Some("x.xlsx".into()), Some("QA".into())));
-        assert_eq!(parse_args(&a(&["--sheet=B", "y.csv"])), (Some("y.csv".into()), Some("B".into())));
-        assert_eq!(parse_args(&a(&[])), (None, None));
-        assert_eq!(parse_args(&a(&["--start-minimized", "z.csv"])), (Some("z.csv".into()), None));
-    }
-
-    #[test]
     fn untouched_wraps() {
         assert_eq!(next_untouched(&[1, 4], 1), Some(4));
         assert_eq!(next_untouched(&[1, 4], 4), Some(1));
@@ -907,7 +878,7 @@ mod project_tests {
             .iter()
             .map(|r| r.map(String::from).to_vec())
             .collect();
-        Sheet { source: "x.csv".into(), sheet_name: None, headers: h, rows }
+        Sheet { source: "x.csv".into(), sheet_name: None, headers: h, rows, header_row: 0 }
     }
 
     fn suite() -> quack_core::Suite {

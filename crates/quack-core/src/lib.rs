@@ -21,6 +21,7 @@ pub mod motion;
 mod run;
 mod schema;
 mod session;
+mod xlsx_write;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -36,6 +37,10 @@ pub use run::{build_from_git, data_dir, summarize, RunInfo, RunStatus, RunSummar
 pub use session::{
     OpenOptions, OpenReport, OrphanReason, OrphanedEdit, RowKeyStrategy, Session, StaleReason, StaleStore,
 };
+pub use xlsx_write::{
+    backup_name, dated_copy_name, lock_file, write_back_xlsx, CellChange, SkipReason, SkippedCell, SourceStamp,
+    XlsxOutput, XlsxWriteOptions, XlsxWriteReport,
+};
 
 /// A raw table as read from CSV/XLSX/XLS/ODS. All cells are text: formulas
 /// are never evaluated (XLSX gives cached values only).
@@ -48,6 +53,10 @@ pub struct Sheet {
     pub headers: Vec<String>,
     /// Data rows; every row has exactly `headers.len()` cells (padded with "").
     pub rows: Vec<Vec<String>>,
+    /// 0-based row of the header in the source (worksheet row, or CSV record),
+    /// after any title rows above it: "header found on row {header_row + 1}".
+    /// Data row `i` is source row `header_row + 1 + i`.
+    pub header_row: usize,
 }
 
 impl Sheet {
@@ -177,6 +186,14 @@ pub enum Error {
     /// A run does not exist, is closed, or its files are unusable.
     #[error("run: {0}")]
     Run(String),
+    /// The sheet's file changed on disk since it was loaded (see
+    /// [`SourceStamp`]); results are not written into it.
+    #[error("{0:?} changed on disk since Quack opened it; open it again, then write the results")]
+    SourceChanged(PathBuf),
+    /// The sheet's file is open in Excel or another program (its lock file is
+    /// next to it), or the OS refused to replace it.
+    #[error("{0:?} is open in Excel or another program; close it there, or write a dated copy instead")]
+    SourceLocked(PathBuf),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

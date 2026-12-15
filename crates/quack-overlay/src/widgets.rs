@@ -45,6 +45,11 @@ pub fn chip(ui: &mut Ui, text: &str, st: &ChipStyle) -> egui::Response {
 
 const CONTROL_R: u8 = 12;
 
+/// A small flat button for tight places (the compact card): about 78 pt wide for a short label.
+pub fn small_button(ui: &mut Ui, text: &str) -> egui::Response {
+    chip(ui, text, &ChipStyle { fill: theme::FOG, fg: theme::INK, font: theme::nunito_xb(12.5), min_h: 30.0, pad: 9.0 })
+}
+
 pub fn button(ui: &mut Ui, text: &str, primary: bool) -> egui::Response {
     chip(ui, text, &ChipStyle { fill: if primary { theme::DUCK } else { theme::FOG }, fg: theme::INK, font: theme::display(15.0), min_h: 38.0, pad: 14.0 })
 }

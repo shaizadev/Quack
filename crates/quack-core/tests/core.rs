@@ -19,6 +19,7 @@ fn sheet(headers: &[&str], rows: &[&[&str]]) -> Sheet {
         sheet_name: None,
         headers: headers.iter().map(|s| s.to_string()).collect(),
         rows: rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect(),
+        header_row: 0,
     }
 }
 

@@ -63,8 +63,10 @@ pub struct LoadOptions {
     pub limits: Limits,
 }
 
-/// Read a `.csv`, `.xlsx`, `.xls` or `.ods` file. The first non-empty row is
-/// the header. Fully empty trailing rows are dropped; short rows are padded.
+/// Read a `.csv`, `.xlsx`, `.xls` or `.ods` file. The header is the first
+/// row that looks like one, so title and banner rows above it are skipped
+/// (see `header_index`; [`Sheet::header_row`] says where it was). Fully empty
+/// trailing rows are dropped; short rows are padded.
 pub fn load(path: &Path, opts: &LoadOptions) -> Result<Sheet> {
     let (first, tabs) = load_one(path, opts)?;
     if opts.sheet.is_some() || tabs.len() < 2 || first.as_ref().is_ok_and(is_plan) {
@@ -164,6 +166,10 @@ fn clip(s: &str, max: usize) -> String {
 struct Rows<'a> {
     lim: &'a Limits,
     out: Vec<Vec<String>>,
+    /// Source row of each kept row, for the first [`MAPPED_ROWS`] (CSV skips
+    /// blank lines, so record order is not line order).
+    src: Vec<usize>,
+    pending_src: Vec<usize>,
     pending: Vec<Vec<String>>,
     seen: usize,
     text: u64,
@@ -172,7 +178,7 @@ struct Rows<'a> {
 
 impl<'a> Rows<'a> {
     fn new(lim: &'a Limits) -> Self {
-        Self { lim, out: Vec::new(), pending: Vec::new(), seen: 0, text: 0, width: 0 }
+        Self { lim, out: Vec::new(), src: Vec::new(), pending_src: Vec::new(), pending: Vec::new(), seen: 0, text: 0, width: 0 }
     }
 
     /// Account for `n` cells read from the file, before any is kept.
@@ -185,10 +191,14 @@ impl<'a> Rows<'a> {
     }
 
     /// `row` must already have its trailing empty cells removed.
-    fn push(&mut self, row: Vec<String>) -> Result<()> {
+    /// `src` is the row's 0-based row (line) in the source.
+    fn push(&mut self, row: Vec<String>, src: usize) -> Result<()> {
         let blank = row.iter().all(|c| c.trim().is_empty());
         if blank && self.out.is_empty() {
             return Ok(());
+        }
+        if self.out.len() + self.pending.len() < MAPPED_ROWS {
+            self.pending_src.push(src);
         }
         self.text += row.iter().map(|c| c.len() as u64).sum::<u64>();
         if self.text > self.lim.max_text_bytes {
@@ -210,6 +220,7 @@ impl<'a> Rows<'a> {
             return Err(too_many_cells(self.lim));
         }
         self.out.append(&mut self.pending);
+        self.src.append(&mut self.pending_src);
         self.out.push(row);
         Ok(())
     }
@@ -268,9 +279,9 @@ impl<'a> Sparse<'a> {
         Ok(())
     }
 
-    fn into_rows(self) -> Vec<Vec<String>> {
+    fn into_rows(self) -> Raw {
         let (Some((r0, r1)), Some((c0, _))) = (self.rows, self.cols) else {
-            return Vec::new();
+            return (Vec::new(), Vec::new());
         };
         let mut out = vec![Vec::new(); (r1 - r0) as usize + 1];
         for (r, c, s) in self.cells {
@@ -284,7 +295,8 @@ impl<'a> Sparse<'a> {
             }
             row[i] = s;
         }
-        out
+        let src = (r0 as usize..).take(out.len().min(MAPPED_ROWS)).collect();
+        (out, src)
     }
 }
 
@@ -296,7 +308,7 @@ fn trim_trailing_empty(row: &mut Vec<String>) {
 
 // ---------- CSV ----------
 
-fn read_csv(path: &Path, lim: &Limits) -> Result<Vec<Vec<String>>> {
+fn read_csv(path: &Path, lim: &Limits) -> Result<Raw> {
     let text = decode_text(std::fs::read(path)?);
     let delim = sniff_delimiter(&text);
     let mut rdr = csv::ReaderBuilder::new()
@@ -306,12 +318,22 @@ fn read_csv(path: &Path, lim: &Limits) -> Result<Vec<Vec<String>>> {
         .from_reader(text.as_bytes());
     let mut rows = Rows::new(lim);
     let mut rec = csv::StringRecord::new();
+    let (mut newlines, mut counted) = (0usize, 0usize);
     while rdr.read_record(&mut rec)? {
         rows.see(rec.len())?;
         let keep = (0..rec.len()).rposition(|i| !rec[i].is_empty()).map_or(0, |i| i + 1);
-        rows.push(rec.iter().take(keep).map(|c| clip(c, lim.max_cell_chars)).collect())?;
+        // The record's first line. csv skips blank lines (a record's own
+        // position is where that began), so count newlines up to its end.
+        let end = (rdr.position().byte() as usize).min(text.len());
+        let body = text.as_bytes()[..end].strip_suffix(b"\n").unwrap_or(&text.as_bytes()[..end]);
+        let body = body.strip_suffix(b"\r").unwrap_or(body);
+        newlines += body[counted.min(body.len())..].iter().filter(|&&b| b == b'\n').count();
+        counted = counted.max(body.len());
+        let inner: usize = rec.iter().map(|f| f.matches('\n').count()).sum();
+        let line = newlines.saturating_sub(inner);
+        rows.push(rec.iter().take(keep).map(|c| clip(c, lim.max_cell_chars)).collect(), line)?;
     }
-    Ok(rows.out)
+    Ok((rows.out, rows.src))
 }
 
 /// UTF-8 (BOM optional), UTF-16 LE/BE with BOM, else Windows-1252 (what Excel
@@ -420,7 +442,14 @@ fn balanced_fields(line: &[u8], delim: u8) -> bool {
 // ---------- workbooks ----------
 
 /// A worksheet's cells, its name, and the names of all the workbook's worksheets.
-type Book = (Vec<Vec<String>>, String, Vec<String>);
+type Book = (Raw, String, Vec<String>);
+
+/// Rows as read (leading blank rows dropped) and the 0-based source row of
+/// each of the first [`MAPPED_ROWS`] of them.
+type Raw = (Vec<Vec<String>>, Vec<usize>);
+
+/// Rows whose source row is remembered: enough to place any header import picks.
+const MAPPED_ROWS: usize = 4096;
 
 fn read_book(path: &Path, opts: &LoadOptions) -> Result<Book> {
     let mut magic = Vec::with_capacity(8);
@@ -481,15 +510,16 @@ fn read_xls(path: &Path, opts: &LoadOptions) -> Result<Book> {
     Ok((range_rows(&range, lim)?, name, tabs))
 }
 
-fn range_rows(range: &calamine::Range<calamine::Data>, lim: &Limits) -> Result<Vec<Vec<String>>> {
+fn range_rows(range: &calamine::Range<calamine::Data>, lim: &Limits) -> Result<Raw> {
     let mut rows = Rows::new(lim);
-    for r in range.rows() {
+    let start = range.start().map_or(0, |(r, _)| r as usize);
+    for (i, r) in range.rows().enumerate() {
         rows.see(r.len())?;
         let mut row: Vec<String> = r.iter().map(|d| render(d, lim.max_cell_chars)).collect();
         trim_trailing_empty(&mut row);
-        rows.push(row)?;
+        rows.push(row, start + i)?;
     }
-    Ok(rows.out)
+    Ok((rows.out, rows.src))
 }
 
 // ---------- cell rendering ----------
@@ -586,10 +616,12 @@ fn num(f: f64) -> String {
     if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e15 { format!("{}", f as i64) } else { f.to_string() }
 }
 
-fn build(path: &Path, mut raw: Vec<Vec<String>>, sheet_name: Option<String>, lim: &Limits) -> Result<Sheet> {
+fn build(path: &Path, raw: Raw, sheet_name: Option<String>, lim: &Limits) -> Result<Sheet> {
+    let (mut raw, src) = raw;
     let blank = |r: &Vec<String>| r.iter().all(|c| c.trim().is_empty());
     let first = raw.iter().position(|r| !blank(r)).ok_or(Error::Empty)?;
-    raw.drain(..first);
+    let head = first + header_index(&raw[first..]);
+    raw.drain(..head);
     while raw.last().is_some_and(blank) {
         raw.pop();
     }
@@ -612,7 +644,61 @@ fn build(path: &Path, mut raw: Vec<Vec<String>>, sheet_name: Option<String>, lim
         r.resize(width, String::new());
     }
     let headers = raw.remove(0);
-    Ok(Sheet { source: path.to_path_buf(), sheet_name, headers, rows: raw })
+    Ok(Sheet { source: path.to_path_buf(), sheet_name, headers, rows: raw, header_row: src.get(head).copied().unwrap_or(head) })
+}
+
+// ---------- header row ----------
+
+/// How many non-blank rows from the top may hold titles before the header.
+const HEADER_SCAN: usize = 15;
+
+/// Words that name test-case columns. A cell of at most three words with one
+/// of them reads as a header cell (`Test ID`, `Expected result`, `Steps`).
+const HEADER_WORDS: [&str; 17] = [
+    "id", "tc", "result", "results", "status", "outcome", "expected", "actual", "step", "steps", "scenario", "notes",
+    "note", "description", "precondition", "preconditions", "priority",
+];
+
+fn header_like(cell: &str) -> bool {
+    let (name, hint) = crate::parse_header_hint(cell);
+    if hint.is_some() {
+        return true;
+    }
+    let name = name.to_lowercase();
+    let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+    words.len() <= 3 && words.iter().any(|w| HEADER_WORDS.contains(w))
+}
+
+/// Which of `rows` (the first one non-blank) is the header, skipping titles
+/// and banners above it ("Checkout regression - Sprint 12", "Prepared by |
+/// Sam", blank lines). Among the first [`HEADER_SCAN`] non-blank rows, a
+/// header has at least two cells and is, in order of preference:
+/// 1. the first row, when it is as wide as each of the 5 non-blank rows below
+///    (a sheet that starts with its header, or has none: unchanged);
+/// 2. the first row with a hinted cell (`Result [enum: ...]`) or two cells
+///    that read as header words (ID, Result, Steps...; see [`HEADER_WORDS`]);
+/// 3. the first row with rows below it and at least half as many cells as
+///    the widest of the 5 non-blank rows below it.
+///
+/// Otherwise the first non-blank row, as before. A merged title is one cell
+/// (the others are empty), so it never qualifies.
+fn header_index(rows: &[Vec<String>]) -> usize {
+    let filled = |r: &[String]| r.iter().filter(|c| !c.trim().is_empty()).count();
+    let non_blank: Vec<usize> = (0..rows.len()).filter(|&i| filled(&rows[i]) > 0).collect();
+    let window = &non_blank[..non_blank.len().min(HEADER_SCAN)];
+    let below = |k: usize| non_blank[k + 1..].iter().take(5).map(|&i| filled(&rows[i])).max().unwrap_or(0);
+    let n = |k: usize| filled(&rows[window[k]]);
+    if !window.is_empty() && n(0) >= 2 && n(0) >= below(0) {
+        return window[0];
+    }
+    let words = |k: usize| {
+        let r = &rows[window[k]];
+        r.iter().any(|c| crate::parse_header_hint(c).1.is_some()) || r.iter().filter(|c| header_like(c)).count() >= 2
+    };
+    (0..window.len())
+        .find(|&k| n(k) >= 2 && words(k))
+        .or_else(|| (0..window.len()).find(|&k| n(k) >= 2 && below(k) > 0 && n(k) * 2 >= below(k)))
+        .map_or(0, |k| window[k])
 }
 
 // ---------- package (xlsx / ods) pre-scan ----------

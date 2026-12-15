@@ -184,10 +184,7 @@ final class SheetDoc: ObservableObject, Identifiable {
     }
 
     static func message(_ e: Error) -> String {
-        switch e {
-        case let QuackError.Locked(m), let QuackError.Failed(m): return m
-        default: return e.localizedDescription
-        }
+        (e as? QuackError)?.text ?? e.localizedDescription
     }
 }
 
@@ -217,9 +214,12 @@ final class MainState: ObservableObject {
     }
 
     /// The card has this file open, on the tab shown here.
-    private func isLive(_ url: URL) -> Bool {
+    func isLive(_ url: URL) -> Bool {
         model.currentURL?.standardizedFileURL == url.standardizedFileURL && (tabs[url] == nil || tabs[url] == model.tab)
     }
+
+    /// File a bug for a failed row of the sheet the card has open (the card holds its text).
+    func fileBug(row: Int) { model.fileBug(row: row) }
 
     func statuses(for url: URL) -> [RowStatus] {
         if isLive(url) { return model.statuses }
@@ -481,7 +481,16 @@ struct SheetEditor: View {
                                 ForEach(doc.columns) { col in
                                     EditorCell(doc: doc, column: col, value: Binding(get: { row.cells[col.id] ?? "" }, set: { row.cells[col.id] = $0 }))
                                         .frame(width: widths[col.id], alignment: .leading)
+                                        .disabled(doc.readOnly)
                                 }
+                                Group {
+                                    if st == .fail, let u = doc.url, state.isLive(u) {
+                                        Button("File bug") { state.fileBug(row: n - 1) }
+                                            .buttonStyle(Chip(fill: Theme.warnTint, font: Theme.bold(12.5), height: 26, pad: 8))
+                                            .help("File this failure in OpenProject")
+                                    }
+                                }
+                                .frame(width: 76, alignment: .trailing)
                                 IconButton(symbol: "xmark", help: "Delete this test case", size: 26) { doc.rows.removeAll { $0.id == row.id } }
                                     .disabled(doc.readOnly)
                             }
@@ -498,7 +507,9 @@ struct SheetEditor: View {
                             ForEach($doc.columns) { $col in
                                 ColumnHeader(column: $col, readOnly: doc.readOnly) { doc.columns.removeAll { $0.id == col.id } }
                                     .frame(width: widths[col.id], alignment: .leading)
+                                    .disabled(doc.readOnly)
                             }
+                            Spacer().frame(width: 76)
                             Spacer().frame(width: 26)
                         }
                         .padding(12)
@@ -509,7 +520,6 @@ struct SheetEditor: View {
             }
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Theme.card))
             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .disabled(doc.readOnly)
         }
         .padding(20)
     }

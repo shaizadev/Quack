@@ -48,6 +48,10 @@ final class SheetModel: ObservableObject {
     static let openedKey = "hasOpenedSheetV1"
     /// Told about every sheet that opens, for the recent list.
     var onOpened: (URL) -> Void = { _ in }
+    /// Show the window that saves an Excel sheet's results (set by the app).
+    var onSaveExcel: () -> Void = {}
+    /// Show the window that files a bug (set by the app).
+    var onFileBug: (BugFiling) -> Void = { _ in }
 
     init() {
         screen = .welcome
@@ -58,6 +62,10 @@ final class SheetModel: ObservableObject {
     var rowCount: Int { statuses.count }
     /// Test cases can be added to CSV sheets (the ones Quack makes, and plain CSV).
     var canAddCases: Bool { url?.pathExtension.lowercased() == "csv" }
+    /// Excel (.xlsx) sheets get their results written into the workbook or a copy of it.
+    var isExcel: Bool { url?.pathExtension.lowercased() == "xlsx" }
+    /// The open sheet's result is a Fail.
+    var isFailing: Bool { currentResult.map { $0.lowercased().hasPrefix("fail") } ?? false }
     /// Columns a test case is written in: ID and detail columns, not the ones testers fill.
     var caseFields: [Field] { fields.filter { if case .info = $0.kind { return true } else { return false } } }
     var fileName: String { (session?.fileName() ?? "") + (tab.map { " · \($0)" } ?? "") }
@@ -284,19 +292,45 @@ final class SheetModel: ObservableObject {
     func save() {
         commit()
         guard let s = session else { return }
+        // Excel: the tester picks a copy or the original; a window does the rest.
+        if isExcel {
+            onSaveExcel()
+            return
+        }
         do {
             let name = try s.writeResults()
-            // Long enough for the longest wink, the bow.
-            winkUntil = Date().addingTimeInterval(3)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3.05) { [weak self] in
-                if let w = self?.winkUntil, w <= Date() { self?.winkUntil = nil }
-            }
+            wink()
             let left = resultColumn == nil ? 0 : rowCount - done
             let untested = left == 0 ? "" : left == 1 ? " 1 row has no result yet." : " \(left) rows have no result yet."
-            say(Banner(face: left == 0 ? "wink" : "nudge", head: "Results written.", body: "Saved as \(name), next to your sheet.\(untested)", warn: false))
+            let ext = url?.pathExtension.lowercased() ?? ""
+            if ext == "xls" || ext == "ods" {
+                // Results can't go into these files; say so until it is read.
+                show(Banner(face: "nudge", head: "Results written.", body: "Saved as \(name), next to your sheet.\(untested) Save as .xlsx or CSV to write results back.", warn: false))
+            } else {
+                say(Banner(face: left == 0 ? "wink" : "nudge", head: "Results written.", body: "Saved as \(name), next to your sheet.\(untested)", warn: false))
+            }
         } catch {
             show(Banner(face: "worried", head: "Couldn't write results.", body: Self.message(error), warn: true))
         }
+    }
+
+    /// The duck winks, long enough for the longest wink, the bow.
+    func wink() {
+        winkUntil = Date().addingTimeInterval(3)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3.05) { [weak self] in
+            if let w = self?.winkUntil, w <= Date() { self?.winkUntil = nil }
+        }
+    }
+
+    /// File a bug for a failed row (the card's current one unless `row` says which).
+    func fileBug(row: Int? = nil) {
+        commit()
+        guard let s = session else { return }
+        let r = row ?? self.row
+        guard r >= 0, r < rowCount else { return }
+        let filing = BugFiling(sheet: url?.path, draft: s.bugDraft(row: UInt32(r)))
+        onFileBug(filing)
+        filing.check()
     }
 
     // MARK: banners
@@ -344,9 +378,6 @@ final class SheetModel: ObservableObject {
     }
 
     private static func message(_ e: Error) -> String {
-        switch e {
-        case let QuackError.Locked(m), let QuackError.Failed(m): return m
-        default: return e.localizedDescription
-        }
+        (e as? QuackError)?.text ?? e.localizedDescription
     }
 }

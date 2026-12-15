@@ -13,6 +13,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var lastAwake = Date()
     private var mainWindow: NSWindow!
     private var settingsWindow: NSWindow?
+    private let settingsNav = SettingsNav()
+    /// The window for saving Excel results or filing a bug; one at a time.
+    private var popup: NSWindow?
     private var panel: OverlayPanel!
     private var dock: OverlayPanel!
     private var dockLeft = false
@@ -44,6 +47,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let self else { return }
             self.library.add(url)
             if let size = self.cardSettings.savedSize(for: url) { self.resizeCard(size) }
+        }
+        model.onSaveExcel = { [weak self] in
+            guard let self else { return }
+            self.showPopup("Save results", size: NSSize(width: 460, height: 440), SaveResultsView(flow: ExcelSave(model: self.model)) { [weak self] in self?.popup?.close() })
+        }
+        model.onFileBug = { [weak self] flow in
+            guard let self else { return }
+            self.showPopup("File bug", size: NSSize(width: 460, height: 340), BugView(flow: flow, openSettings: { [weak self] in self?.showOpenProjectSettings() }) { [weak self] in self?.popup?.close() })
         }
         cardSettings.resize = { [weak self] size in self?.resizeCard(size) }
         cardSettings.cardSize = Geometry.card(in: panel.frame.size)
@@ -98,22 +109,49 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
 
-    /// The test card's settings, in a window of their own so the sheet keeps the main window's width.
+    /// The settings (the test card's, and OpenProject), in a window of their own so the sheet keeps the main window's width.
     func showCardSettings() {
+        showSettings(.card)
+    }
+
+    func showOpenProjectSettings() {
+        showSettings(.openProject)
+    }
+
+    private func showSettings(_ pane: SettingsPane) {
+        settingsNav.pane = pane
         if settingsWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 600), styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            w.title = "Test card"
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 360, height: 620), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+            w.title = "Settings"
             w.appearance = NSAppearance(named: .aqua)
             w.isReleasedWhenClosed = false
-            let host = NSHostingView(rootView: CardSettingsPanel(settings: cardSettings))
+            let host = NSHostingView(rootView: SettingsView(nav: settingsNav, card: cardSettings))
             host.sizingOptions = []
             w.contentView = host
             w.center()
-            w.setFrameAutosaveName("QuackCardSettings")
+            w.setFrameAutosaveName("QuackSettings")
             settingsWindow = w
         }
         settingsWindow?.orderFrontRegardless()
         settingsWindow?.makeKey()
+        NSApp.activate()
+    }
+
+    /// A small window above the card (a normal one could hide behind it).
+    private func showPopup<V: View>(_ title: String, size: NSSize, _ content: V) {
+        popup?.close()
+        let w = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        w.title = title
+        w.appearance = NSAppearance(named: .aqua)
+        w.isReleasedWhenClosed = false
+        w.level = .floating
+        let host = NSHostingView(rootView: content)
+        host.sizingOptions = []
+        w.contentView = host
+        w.center()
+        popup = w
+        w.orderFrontRegardless()
+        w.makeKey()
         NSApp.activate()
     }
 

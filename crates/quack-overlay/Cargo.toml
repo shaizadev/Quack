@@ -6,13 +6,19 @@ edition = "2024"
 [dependencies]
 eframe = { version = "0.38.0", features = ["persistence"] }
 quack-core = { version = "0.1.0", path = "../quack-core" }
+quack-integrations = { version = "0.1.0", path = "../quack-integrations" }
 rfd = "0.18.0"
+toml = "1.2.3"
+tempfile = "3.27.0"
+
+[build-dependencies]
+# Embeds assets/quack.ico and version info in quack-overlay.exe (Windows targets only).
+winresource = "0.1"
 
 [dev-dependencies]
 # Only to check the drawn duck against the brand SVGs.
 resvg = { version = "0.45", default-features = false }
-tempfile = "3.27.0"
 
 [target.'cfg(windows)'.dependencies]
 # Already in the tree through winit; used for the monitor work area when snapping.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging", "Win32_System_Console"] }

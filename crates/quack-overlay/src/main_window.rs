@@ -286,12 +286,21 @@ impl QuackApp {
         if !self.card_settings_open {
             return;
         }
-        let builder = ViewportBuilder::default().with_title("Test card").with_inner_size([320.0, 560.0]).with_resizable(false);
+        let builder = ViewportBuilder::default().with_title("Settings").with_icon(crate::window_icon()).with_inner_size([380.0, 780.0]).with_min_inner_size([340.0, 420.0]);
         ctx.show_viewport_immediate(ViewportId::from_hash_of("quack-card-settings"), builder, |ui, _| {
             if ui.ctx().input(|i| i.viewport().close_requested()) {
                 self.card_settings_open = false;
             }
-            egui::CentralPanel::default().frame(Frame::new().fill(theme::CARD).inner_margin(Margin::same(20))).show(ui, |ui| self.card_settings_ui(ui));
+            egui::CentralPanel::default().frame(Frame::new().fill(theme::CARD).inner_margin(Margin::same(20))).show(ui, |ui| {
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    ui.label(RichText::new("Test card").font(theme::display(18.0)));
+                    self.card_settings_ui(ui);
+                    ui.add_space(14.0);
+                    ui.separator();
+                    ui.add_space(8.0);
+                    self.openproject_settings_ui(ui);
+                });
+            });
         });
     }
 
@@ -300,7 +309,7 @@ impl QuackApp {
         if !self.main_open {
             return;
         }
-        let builder = ViewportBuilder::default().with_title("Quack").with_inner_size([1100.0, 720.0]).with_min_inner_size([760.0, 520.0]);
+        let builder = ViewportBuilder::default().with_title("Quack").with_icon(crate::window_icon()).with_inner_size([1100.0, 720.0]).with_min_inner_size([760.0, 520.0]);
         ctx.show_viewport_immediate(ViewportId::from_hash_of(MAIN_ID), builder, |ui, _| {
             let vctx = ui.ctx().clone();
             if vctx.input(|i| i.viewport().close_requested()) {
@@ -317,16 +326,21 @@ impl QuackApp {
             if vctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::S)) {
                 self.save_doc();
             }
-            egui::Panel::left("library").resizable(false).default_size(240.0).frame(Frame::new().fill(theme::CARD).inner_margin(Margin::same(14))).show(ui, |ui| self.library_ui(ui));
-            egui::CentralPanel::default().frame(Frame::new().fill(theme::FOG).inner_margin(Margin::same(20))).show(ui, |ui| {
-                if let Some(step) = self.tour {
-                    self.tour_ui(ui, step);
-                } else if self.doc.is_some() {
-                    self.editor_ui(ui);
-                } else {
-                    self.empty_ui(ui);
-                }
-            });
+            self.main_panels(ui);
+        });
+    }
+
+    /// The library on the left, the tour, editor or empty page on the right.
+    pub(crate) fn main_panels(&mut self, ui: &mut Ui) {
+        egui::Panel::left("library").resizable(false).default_size(240.0).frame(Frame::new().fill(theme::CARD).inner_margin(Margin::same(14))).show(ui, |ui| self.library_ui(ui));
+        egui::CentralPanel::default().frame(Frame::new().fill(theme::FOG).inner_margin(Margin::same(20))).show(ui, |ui| {
+            if let Some(step) = self.tour {
+                self.tour_ui(ui, step);
+            } else if self.doc.is_some() {
+                self.editor_ui(ui);
+            } else {
+                self.empty_ui(ui);
+            }
         });
     }
 
@@ -528,11 +542,12 @@ impl QuackApp {
         });
     }
 
-    fn editor_ui(&mut self, ui: &mut Ui) {
+    pub(crate) fn editor_ui(&mut self, ui: &mut Ui) {
         let mut save = false;
         let mut test = false;
         let mut settings = false;
         let mut tab = None;
+        let mut bug_row: Option<usize> = None;
         let results = self.doc.as_ref().and_then(|d| d.path.clone()).map(|p| self.statuses_for(&p)).unwrap_or_default();
         let Some(d) = self.doc.as_mut() else { return };
         let read_only = d.read_only();
@@ -553,7 +568,7 @@ impl QuackApp {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 test = widgets::button(ui, "Test in the card", true).on_hover_text("Save, then open it in the floating card").clicked();
                 save = widgets::button(ui, if read_only { "Save as CSV…" } else { "Save" }, false).on_hover_text("Ctrl+S").clicked();
-                if widgets::button(ui, "Card settings", false).on_hover_text("Size, fading and snapping of the test card").clicked() {
+                if widgets::button(ui, "Settings", false).on_hover_text("The test card and OpenProject").clicked() {
                     settings = true;
                 }
                 ui.add_enabled_ui(!read_only, |ui| {
@@ -581,6 +596,23 @@ impl QuackApp {
                 }
             });
         }
+        let failed: Vec<(usize, String, String)> = if aligned { failed_rows(d, &results) } else { vec![] };
+        if !failed.is_empty() {
+            Frame::new().fill(theme::WARN_TINT).corner_radius(CornerRadius::same(14)).inner_margin(Margin::symmetric(12, 8)).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(RichText::new(format!("{} failed. File each in OpenProject.", failed.len())).font(theme::nunito_xb(13.5)));
+                egui::ScrollArea::vertical().id_salt("failed").max_height(96.0).auto_shrink([false, true]).show(ui, |ui| {
+                    for (ri, id, what) in &failed {
+                        ui.horizontal(|ui| {
+                            if widgets::button(ui, "File bug", false).clicked() {
+                                bug_row = Some(*ri);
+                            }
+                            ui.add(egui::Label::new(RichText::new(format!("{id}  {what}")).font(theme::nunito_b(13.0))).truncate());
+                        });
+                    }
+                });
+            });
+        }
         if read_only {
             widgets::banner_line(ui, "Excel and ODS sheets aren't changed here. Save as CSV to edit a copy; you can still test this one in the card.");
         }
@@ -600,6 +632,9 @@ impl QuackApp {
         if settings {
             self.card_settings_open = true;
         }
+        if let Some(ri) = bug_row {
+            self.file_bug_from_doc(ui.ctx(), ri);
+        }
         if let Some((p, t)) = tab {
             self.open_doc(&p, Some(&t));
             return;
@@ -607,6 +642,41 @@ impl QuackApp {
         if test {
             self.test_doc();
         }
+    }
+
+    /// File a bug for row `ri` of the sheet in the editor. When the card has the sheet open its
+    /// values (notes, run details) are used; otherwise the file's own cells.
+    fn file_bug_from_doc(&mut self, ctx: &egui::Context, ri: usize) {
+        let Some(d) = &self.doc else { return };
+        let Some(p) = d.path.clone() else { return };
+        if self.live(&p).is_some_and(|l| l.session.row_count() == d.rows.len()) {
+            if let Some(draft) = self.draft_for(ri) {
+                self.begin_bug(ctx, draft);
+            }
+            return;
+        }
+        let cols: Vec<(String, ColumnKind)> = d
+            .cols
+            .iter()
+            .map(|c| {
+                let kind = match c.kind {
+                    Kind::Id => ColumnKind::Id,
+                    Kind::Info => ColumnKind::Info,
+                    Kind::Text => ColumnKind::Text,
+                    Kind::Choice => ColumnKind::Enum { options: opts(&c.options) },
+                    Kind::Checklist => ColumnKind::Checklist { items: opts(&c.options) },
+                };
+                (c.name.clone(), kind)
+            })
+            .collect();
+        let Some(cells) = d.rows.get(ri) else { return };
+        let dctx = crate::bugs::DraftCtx {
+            sheet: p.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+            tab: d.tab.clone().unwrap_or_default(),
+            ..Default::default()
+        };
+        let draft = crate::bugs::draft_from_cells(&cols, cells, ri + 1, &dctx);
+        self.begin_bug(ctx, draft);
     }
 
     // ---------- actions ----------
@@ -625,7 +695,7 @@ impl QuackApp {
     }
 
     /// Open a sheet in the editor: `tab` of a workbook, else the tab last shown, else Quack's pick.
-    fn open_doc(&mut self, p: &Path, tab: Option<&str>) {
+    pub(crate) fn open_doc(&mut self, p: &Path, tab: Option<&str>) {
         if tab.is_none() && self.doc.as_ref().and_then(|d| d.path.as_deref()) == Some(p) {
             self.tour = None;
             return;
@@ -739,6 +809,22 @@ impl QuackApp {
         self.recent_sheets.truncate(30);
         self.opened_once = true;
     }
+}
+
+/// Rows whose result is Fail: (row, ID, scenario) for the list of bugs still to file.
+fn failed_rows(d: &Doc, results: &[Status]) -> Vec<(usize, String, String)> {
+    let id = d.cols.iter().position(|c| c.kind == Kind::Id);
+    let what = d.cols.iter().position(|c| c.kind == Kind::Info);
+    results
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| **s == Status::Fail)
+        .filter_map(|(ri, _)| {
+            let row = d.rows.get(ri)?;
+            let cell = |i: Option<usize>| i.and_then(|i| row.get(i)).map(|s| s.trim().to_string()).unwrap_or_default();
+            Some((ri, id.map_or_else(|| format!("Row {}", ri + 1), |_| cell(id)), cell(what)))
+        })
+        .collect()
 }
 
 /// Each column as wide as its longest value or its header, up to 360; longer text wraps.

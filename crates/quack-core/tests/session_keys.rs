@@ -14,6 +14,7 @@ fn sheet_at(source: &str, name: Option<&str>, headers: &[&str], rows: &[&[&str]]
         sheet_name: name.map(String::from),
         headers: headers.iter().map(|s| s.to_string()).collect(),
         rows: rows.iter().map(|r| r.iter().map(|s| s.to_string()).collect()).collect(),
+        header_row: 0,
     }
 }
 
